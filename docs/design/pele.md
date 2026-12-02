@@ -30,30 +30,28 @@ The comparison used the local capture site, Mermaid 11.4.1 and its on-demand ELK
 
 ## Chromium measurements
 
-Each row starts with one fixture diagram in a fresh headless Chromium 151.0.7922.34 context. **Transfer** is the sum of Chromium Resource Timing’s `transferSize` for renderer JavaScript on a cold load, in bytes including Chromium’s header allowance. A loopback HTTP server served the pinned npm files with gzip level 6, including every requested import. Mermaid used the published page’s `dist/mermaid.esm.min.mjs` entry and ELK loader. Pele used its full `dist/pele.js` ESM entry. Diagrams on one page share modules, so adding rows would overcount a page load.
+Each row starts with one fixture diagram in a fresh headless Chromium 151.0.7922.34 context. Cards, Layout and View use the capture site. Spot covers the original, republished variants and adjacent diagrams. The view spec reuses the four card diagrams. Diagrams on one page share modules, so adding their transfers would overcount a page load. [Capture fixtures](../../tests/capture_site.py#L600) · [Spot study](../../e2e/checks/features/comments/spot-comments.spec.ts#L45) · [Adjacent diagrams](../../e2e/checks/features/comments/spot-comments.spec.ts#L989)
+
+**Transfer** sums Chromium Resource Timing’s `transferSize` for all renderer JavaScript on a cold load, including the header allowance. A loopback HTTP server served the pinned npm files with gzip level 6. Mermaid’s `dist/mermaid.esm.min.mjs` entry loaded 23 modules for a plain flowchart (200,364 compressed body bytes). With the ELK loader, the fixture made 40 renderer requests (880,767 compressed body bytes). Pele’s full `dist/pele.js` ESM entry transferred **276,546 B for every row** in one response (276,246 compressed body bytes). Mermaid’s on-demand loading explains why the plain-flowchart comparison differs from Pele’s headline figures. [Pele’s published comparison](https://pele.run/)
 
 **Render** is the median of 11 warm draws after one initial draw, measured with `performance.now()` at 1280 × 800 with Lotuspod CSS and the Night palette. Each draw used a fresh pre in a 1096 px content area. Timing started at `mermaid.run({nodes: [pre]})` or `mount(pre, pre.textContent)` and ended after reading the inserted SVG’s bounding rectangle to force layout. The interval excludes network transfer, initial module evaluation, card binding and screen paint.
 
-| Fixture and diagram | Mermaid transfer (B) | Pele transfer (B) | Mermaid render (ms) | Pele render (ms) |
-| --- | ---: | ---: | ---: | ---: |
-| Cards 1 · Draw the cards | 207,264 | 276,546 | 9.9 | 0.8 |
-| Cards 2 · Later subgraph, repeated A | 207,264 | 276,546 | 13.9 | 0.8 |
-| Cards 3 · K ↔ R and styled edge | 207,264 | 276,546 | 7.9 | 0.7 |
-| Cards 4 · styled nodes and multiline label | 207,264 | 276,546 | 10.0 | 1.0 |
-| Layout · Plan, Build and Ship lanes, ELK requested | 892,767 | 276,546 | 37.4 | 4.6 |
-| Layout fallback · Write → Publish → Read, default layout | 207,264 | 276,546 | 8.0 | 0.6 |
-| View · 14-step release plan | 207,264 | 276,546 | 20.9 | 3.9 |
-| View · Small loop, sequence diagram | 186,869 | 276,546 | 3.8 | 0.6 |
-| Spot · Agent → Publish → Pod → Reader, LR | 207,264 | 276,546 | 9.4 | 0.7 |
-| Spot · same chain republished TD | 207,264 | 276,546 | 8.3 | 0.7 |
-| Spot · TD with Pod removed | 207,264 | 276,546 | 8.6 | 0.7 |
-| Spot · TD with Reader removed | 207,264 | 276,546 | 7.9 | 0.7 |
-| Spot pair · upper, Agent → Pod | 207,264 | 276,546 | 6.4 | 0.7 |
-| Spot pair · wide, 16 steps with `useMaxWidth: false` | 207,264 | 276,546 | 23.7 | 3.0 |
-
-For a plain flowchart Chromium fetched 23 Mermaid modules totaling 200,364 compressed body bytes. Pele’s single response had 276,246 compressed body bytes. The ELK fixture triggered 40 Mermaid and plugin requests totaling 880,767 compressed body bytes. Loading only the chunks a diagram needs explains why the plain-flowchart comparison differs from Pele’s headline bundle figures. [Pele’s published comparison](https://pele.run/)
-
-The four card sources, both view sources, the ELK diagram and the default flowchart come from the capture site. The spot rows cover the original, its distinct republished sources and the adjacent pair. Reopening the cards page in the view spec reuses the first four rows. [Capture fixtures](../../tests/capture_site.py#L600) · [Spot study](../../e2e/checks/features/comments/spot-comments.spec.ts#L45) · [Adjacent diagrams](../../e2e/checks/features/comments/spot-comments.spec.ts#L989)
+| Fixture and diagram | Mermaid transfer (B) | Mermaid render (ms) | Pele render (ms) |
+| --- | ---: | ---: | ---: |
+| Cards 1 · Draw the cards | 207,264 | 9.9 | 0.8 |
+| Cards 2 · Later subgraph, repeated A | 207,264 | 13.9 | 0.8 |
+| Cards 3 · K ↔ R and styled edge | 207,264 | 7.9 | 0.7 |
+| Cards 4 · styled nodes and multiline label | 207,264 | 10.0 | 1.0 |
+| Layout · Plan, Build and Ship lanes, ELK requested | 892,767 | 37.4 | 4.6 |
+| Layout fallback · Write → Publish → Read, default layout | 207,264 | 8.0 | 0.6 |
+| View · 14-step release plan | 207,264 | 20.9 | 3.9 |
+| View · Small loop, sequence diagram | 186,869 | 3.8 | 0.6 |
+| Spot · Agent → Publish → Pod → Reader, LR | 207,264 | 9.4 | 0.7 |
+| Spot · same chain republished TD | 207,264 | 8.3 | 0.7 |
+| Spot · TD with Pod removed | 207,264 | 8.6 | 0.7 |
+| Spot · TD with Reader removed | 207,264 | 7.9 | 0.7 |
+| Spot pair · upper, Agent → Pod | 207,264 | 6.4 | 0.7 |
+| Spot pair · wide, 16 steps with `useMaxWidth: false` | 207,264 | 23.7 | 3.0 |
 
 ## Recommendation
 
