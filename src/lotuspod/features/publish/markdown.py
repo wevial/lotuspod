@@ -368,13 +368,13 @@ def _convert(lines: list[str], numbers: list[int], figure: Callable[[Image], str
             text = html.escape("\n".join(code), quote=False)
             if words[:1] == ["mermaid"] and len(words) == 2 and words[1].startswith("id="):
                 ident = _spot_id(words[1][3:], fence_line, spot_ids)
-                diagram(Diagram(tuple(code), tuple(numbers[start:start + len(code)])))
                 out.append(f'<pre class="mermaid" data-spot="{ident}">{text}</pre>')
             elif lang == "mermaid":
-                diagram(Diagram(tuple(code), tuple(numbers[start:start + len(code)])))
                 out.append(f'<pre class="mermaid">{text}</pre>')
             else:
                 out.append(f"<pre><code>{text}</code></pre>")
+                continue
+            diagram(Diagram(tuple(code), tuple(numbers[start:start + len(code)])))
             continue
         if line.startswith("## "):
             out.append(f"<h2>{_inline(line[3:])}</h2>")
