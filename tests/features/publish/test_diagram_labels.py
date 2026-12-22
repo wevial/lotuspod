@@ -125,8 +125,15 @@ class LabelTests(unittest.TestCase):
     def test_node_like_text_in_an_edge_label_is_not_read(self):
         text = page("flowchart LR",
                     '  A -->|"see B[1. details]"| C -- a[2. x] --> D[3. node] == b[4. y] ==> E',
-                    '  E -. c(5. z) .-> F -- "d[6. w]" --> G[- last]')
+                    '  E -. c(+ z) .-> F -- "d[6. w]" --> G[- last]')
         self.assertEqual(found(text), [(5, "3. node", "3 · node"), (6, "- last", "last")])
+
+    def test_node_like_text_in_an_unspaced_edge_label_is_not_read(self):
+        for edge in ("A--a[1. x]-->B", "A --a[1. x]--> B", "A x--a[1. x]--x B",
+                     "A<--a[1. x]-->B", "A==a[1. x]==>B", "A-.a[- x].->B", "A o-.a[* x].-o B"):
+            with self.subTest(edge=edge):
+                self.assertEqual(found(page("flowchart LR", f"  {edge} --> C[- c]")),
+                                 [(5, "- c", "c")])
 
     def test_mixed_slant_closings_pair_with_the_nearest(self):
         text = page("flowchart LR", "  A[\\1. a/] --> B[\\- b\\] --> C[/2. c\\] --> D[/d/]")

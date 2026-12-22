@@ -30,10 +30,15 @@ _SHAPES = {
 }
 # A node's id and opening bracket, or edge text, which is passed over: a
 # `|...|` label, a quoted string outside a node, or the text of
-# `-- text -->`, `== text ==>` or `-. text .->` (a link start, then a space).
+# `--text-->`, `==text==>` or `-.text.->`, spaced or not. As in Mermaid's
+# lexer, a link start is one that is not a whole link, and its text runs to
+# the first `--`, `==` or `.`, where the link ends.
 _NODE = re.compile(r"(?<!\w)\w+(?:-\w+)*("
                    + "|".join(re.escape(opening) for opening in _SHAPES) + ")"
-                   r'|\|[^|]*\||"[^"]*"|(?:--|==|-\.)\s.*?(?:--[-xo>]|==[=xo>]|\.-)')
+                   r'|\|[^|]*\||"[^"]*"'
+                   r"|--(?![-xo>])(?:[^-]|-(?!-))*--+[-xo>]"
+                   r"|==(?![=xo>])[^=]*==+[=xo>]"
+                   r"|-\.(?!\.*-)[^.]*\.+-[xo>]?")
 _QUOTED = re.compile(r'\s*"([^"]*)"\s*')
 # The first words of the lines that hold no node.
 _NOT_NODES = {"subgraph", "style", "classDef", "class", "click", "linkStyle"}
