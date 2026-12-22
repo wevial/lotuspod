@@ -120,11 +120,10 @@ _BARE_URL = re.compile(
 # and a `*` in a whole italic or bold inside it, up to three deep: so it
 # never closes inside an element it did not open in, and an inner pair is
 # passed over whole. An italic `*` opens before a character that is not a
-# space, `*`, `.` or `/` (so `*.py` and `src/*/a` stay as typed) and closes
-# after one that is not a space or `*`, and not before a `*`. Italic also
-# holds a lone `*` that can do neither, after a space and before a space,
-# `.`, `/` or the end, as in `*5 * 3*`; bold holds no other `*`, so a stray
-# one (as in `**/*.py`) keeps it from opening.
+# space, `*`, `.` or `/` and closes after one that is not a space or `*`,
+# and not before a `*`. Italic also holds a lone `*` that can do neither,
+# after a space and before a space, `.`, `/` or the end; bold holds no
+# other `*`.
 _MARKUP = re.compile(rf"{_CODE}|</?a\b[^>]*>|\*")
 _LINKED = rf"<a [^>]*>(?:{_CODE}|[^<])*</a>"
 _UNIT = rf"(?:{_CODE}|{_LINKED}|[^<*])"
