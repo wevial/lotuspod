@@ -1,4 +1,4 @@
-import { batch, signal, type ReadonlySignal } from "@preact/signals";
+import { batch, computed, signal, type ReadonlySignal } from "@preact/signals";
 
 // A pod the listing has: its title and its link.
 export interface Listed {
@@ -27,23 +27,42 @@ export interface SeenEntry {
 
 export type Seen = Readonly<Record<string, SeenEntry | undefined>>;
 
+// Two pods side by side: the left half's, the right half's, and the half
+// that is active.
+export interface Split {
+  readonly left: string;
+  readonly right: string;
+  readonly on: "left" | "right";
+}
+
 // The open pods' tabs in strip order and their frames in the order they
-// were opened, which a move leaves as it is; the active pod's name, null
-// while the listing shows; the seen route's pages as last answered 200,
-// else null; and what the live region last said.
+// were opened, which a move leaves as it is; whether a pod shows rather than
+// the listing; the pod shown alone; the two pods side by side, kept behind
+// the listing; the seen route's pages as last answered 200, else null; and
+// what the live region last said.
 const tabs = signal<readonly Tab[]>([]);
 const frames = signal<readonly Frame[]>([]);
-const active = signal<string | null>(null);
+const showing = signal(false);
+const alone = signal<string | null>(null);
+const split = signal<Split | null>(null);
 const seen = signal<Seen | null>(null);
 const said = signal("");
+// The active pod, null while the listing shows: the split's active half
+// while there is one, else the pod shown alone.
+const active = computed(() => (!showing.value ? null : split.value ? split.value[split.value.on] : alone.value));
+// The pods shown, left first.
+const shown = computed<readonly string[]>(() =>
+  !showing.value ? [] : split.value ? [split.value.left, split.value.right] : alone.value === null ? [] : [alone.value]);
 
 export const state: {
   readonly tabs: ReadonlySignal<readonly Tab[]>;
   readonly frames: ReadonlySignal<readonly Frame[]>;
   readonly active: ReadonlySignal<string | null>;
+  readonly split: ReadonlySignal<Split | null>;
+  readonly shown: ReadonlySignal<readonly string[]>;
   readonly seen: ReadonlySignal<Seen | null>;
   readonly said: ReadonlySignal<string>;
-} = { tabs, frames, active, seen, said };
+} = { tabs, frames, active, split, shown, seen, said };
 
 // Each pod the listing has, by name: read again whenever the listing's rows
 // are swapped in, and added to by the finder's choice.
@@ -73,11 +92,17 @@ export function opened(name: string, title: string, src: string): void {
   });
 }
 
-// The pod's tab and frame gone; where its tab was, else -1.
+// The pod's tab and frame gone; where its tab was, else -1. A split it
+// was in ends, the pod in the other half left shown alone.
 export function closed(name: string): number {
   const at = tabs.value.findIndex((tab) => tab.name === name);
   if (at < 0) return -1;
   batch(() => {
+    const was = split.value;
+    if (was && (was.left === name || was.right === name)) {
+      alone.value = was.left === name ? was.right : was.left;
+      split.value = null;
+    }
     tabs.value = tabs.value.filter((tab) => tab.name !== name);
     frames.value = frames.value.filter((frame) => frame.name !== name);
   });
@@ -93,8 +118,38 @@ export function moved(from: number, to: number): Tab {
   return tab!;
 }
 
+// The pod shown, null for the listing, which keeps a split behind it.
+// While split, a pod in either half makes that half active, and any other
+// takes the active half's place.
 export function activated(name: string | null): void {
-  active.value = name;
+  batch(() => {
+    showing.value = name !== null;
+    const was = split.value;
+    if (name === null) return;
+    if (!was) {
+      alone.value = name;
+    } else if (name === was.left || name === was.right) {
+      const on = name === was.left ? "left" : "right";
+      if (on !== was.on) split.value = { ...was, on };
+    } else {
+      split.value = { ...was, [was.on]: name };
+    }
+  });
+}
+
+// Two open pods side by side, the half on active, shown once a pod is.
+export function splitted(left: string, right: string, on: "left" | "right"): void {
+  split.value = { left, right, on };
+}
+
+// The active half's pod shown alone.
+export function unsplit(): void {
+  const was = split.value;
+  if (!was) return;
+  batch(() => {
+    alone.value = was[was.on];
+    split.value = null;
+  });
 }
 
 export function answered(pages: Seen | null): void {

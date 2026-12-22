@@ -10,11 +10,10 @@ export type Dot = "version" | "replies";
 
 // The dot a tab not active shows from its pod's entry: amber when the pod
 // was published since the reader last opened it, else orchid when someone
-// else has commented since; none on the active tab, nor with no answer of
-// 200.
-export function dotOf(seen: Seen | null, name: string, active: string | null): Dot | null {
+// else has commented since; none on a pod shown, nor with no answer of 200.
+export function dotOf(seen: Seen | null, name: string, shown: readonly string[]): Dot | null {
   const entry: SeenEntry | undefined = seen && Object.prototype.hasOwnProperty.call(seen, name) ? seen[name] : undefined;
-  if (!entry || name === active) return null;
+  if (!entry || shown.includes(name)) return null;
   if (typeof entry.seen === "string" && entry.seen !== entry.revision) return "version";
   if (Number.isInteger(entry.replies) && (entry.replies as number) > 0) return "replies";
   return null;

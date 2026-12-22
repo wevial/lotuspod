@@ -1023,13 +1023,37 @@ and one on any other link loads it in the whole window, as it would outside
 the strip. Cmd-click, Ctrl-click and middle-click are left to the browser,
 which opens a browser tab.
 
+While a pod shows, "Split view", an icon just before "Find a pod" (pressed,
+`aria-pressed="true"`, while split), shows two pods side by side. Pressed with
+one pod showing, it opens the finder: the pod chosen there shows in the right
+half, opening in a tab first if it is not open, the pod already showing keeps
+the left half, and the chosen pod's tab has focus. Closing the finder without
+a choice, or choosing the pod already showing, splits nothing. One half is
+active: its tab is the active tab, and the other half's tab sits on the
+surface with a quieter rule under it. A press or keyboard focus inside a half
+makes it active, so a link clicked in a half opens its pod in that half. A
+tab, a link, the finder or a listing row shows its pod in the active half,
+unless that pod already shows in the other half, which then becomes active,
+neither pod moving. Neither pod shown carries a dot, and each counts as read
+when it comes to show. Pressing "Split view" again gives the active pod the
+whole window, the other keeping its tab, and so does closing either shown
+pod's tab, the pod left showing filling the window. "Lotuspod" shows the
+listing over both as ever, the split kept behind it: picking a tab or a pod
+there shows both halves again. The frames are only placed by their classes,
+never moved, so no pod loads again and each keeps its scroll position. On a
+window narrower than 60rem only the active pod shows, at full width, and
+"Split view" is hidden; widening the window shows both halves again.
+
 Closing the active tab activates its right neighbour, else its left one, else
 shows the listing, and focus moves to the newly active tab, else to the
 search. The open tabs and the active one are kept in the address as
-`#tabs=NAME,NAME&on=NAME` (`#tabs=NAME,NAME` while the listing shows), with
-`&view=activity` after it while the listing's view is Recent activity, written
+`#tabs=NAME,NAME&on=NAME` (`#tabs=NAME,NAME` while the listing shows), and two
+pods side by side as `&split=LEFT,RIGHT` after it, with
+`&view=activity` after that while the listing's view is Recent activity, written
 in place without a history entry, and loading the index with that fragment
-opens them again; a name the listing does not have is dropped. Pressing Pages
+opens them again; a name the listing does not have is dropped, and a `split`
+naming one, or whose two pods do not include the `on` one, is dropped with the
+tabs opening as they otherwise would. Pressing Pages
 or Recent activity writes it again, so the view buttons keep the tabs. Once
 the last tab closes, the address is the view's own again: none for Pages, or
 `#activity` for Recent activity (with no views to switch, the fragment it had

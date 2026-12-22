@@ -247,6 +247,8 @@
     if (backdrop.hidden)
       return;
     backdrop.hidden = true;
+    if (restore)
+      document.dispatchEvent(new CustomEvent("lotuspod:find-closed"));
     list.replaceChildren();
     shown = [];
     selected = -1;

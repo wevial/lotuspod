@@ -1,7 +1,7 @@
 import { FRAGMENT } from "./fragment";
 import { frameOf } from "./frames";
-import { isOpen, pods } from "./state";
-import { activate, add, showListing } from "./tabs";
+import { isOpen, pods, state } from "./state";
+import { activate, add, showListing, split } from "./tabs";
 
 const MAC = /^Mac/.test(navigator.platform);
 
@@ -92,6 +92,18 @@ export function openPod(name: string, hash: string, exact = false): void {
     }
   }
   activate(name);
+}
+
+// The pod shown in the right half beside the one shown alone, opened in a
+// tab first if need be; the pod already shown splits nothing.
+export function openBeside(name: string): void {
+  const left = state.active.value;
+  if (left === null || left === name || state.split.value) {
+    openPod(name, "");
+    return;
+  }
+  if (!isOpen(name)) add(name, "");
+  split(name);
 }
 
 // A plain click (main button, no modifier key) on a link with no target and

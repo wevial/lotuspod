@@ -37,7 +37,7 @@ BUNDLES = "src/lotuspod/features/*/ts/islands.js"
 OVER = 1000
 PINNED = {
     "src/lotuspod/features/comments/ts/islands.js": 62000,
-    "src/lotuspod/features/index/ts/islands.js": 16000,
+    "src/lotuspod/features/index/ts/islands.js": 17000,
 }
 
 

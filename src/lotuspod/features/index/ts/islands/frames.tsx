@@ -5,10 +5,13 @@ import { markSeen, revisionOf } from "./seen";
 import { state, type Frame } from "./state";
 
 // What a framed document's window hands on: its clicks, after every handler
-// of the page's own, and its keys, in the capture phase.
+// of the page's own, and its keys, in the capture phase; and a press or focus
+// in it, in the capture phase too, so its pod is active before the page or
+// a click on a link there acts.
 export interface Framing {
   follow(event: MouseEvent, framed: Document): void;
   findKey(event: KeyboardEvent): void;
+  enter(name: string): void;
 }
 
 const drawn = new Map<string, HTMLIFrameElement>();
@@ -26,7 +29,7 @@ const watched = new WeakSet<Document>();
 const WAIT = 50;
 const TRIES = 200;
 
-function watch(frame: HTMLIFrameElement, framing: Framing): () => void {
+function watch(name: string, frame: HTMLIFrameElement, framing: Framing): () => void {
   const listen = (): boolean => {
     let framed: Document | null;
     try {
@@ -41,6 +44,8 @@ function watch(frame: HTMLIFrameElement, framing: Framing): () => void {
     const taken = framed;
     view.addEventListener("click", (event) => framing.follow(event, taken));
     view.addEventListener("keydown", framing.findKey, true);
+    view.addEventListener("pointerdown", () => framing.enter(name), true);
+    view.addEventListener("focusin", () => framing.enter(name), true);
     view.addEventListener("pagehide", soon);
     return true;
   };
@@ -62,15 +67,16 @@ interface FrameProps {
   frame: Frame;
   title: string;
   on: boolean;
+  half: "left" | "right" | null;
   framing: Framing;
 }
 
-function PodFrame({ frame: { name, src }, title, on, framing }: FrameProps) {
+function PodFrame({ frame: { name, src }, title, on, half, framing }: FrameProps) {
   const node = useRef<HTMLIFrameElement>(null);
   useLayoutEffect(() => {
     const frame = node.current!;
     drawn.set(name, frame);
-    const soon = watch(frame, framing);
+    const soon = watch(name, frame, framing);
     // A page with no stamp records nothing itself: its opening is posted here.
     frame.addEventListener("load", () => {
       if (revisionOf(frame) === "") markSeen(name, frame);
@@ -80,20 +86,27 @@ function PodFrame({ frame: { name, src }, title, on, framing }: FrameProps) {
       if (drawn.get(name) === frame) drawn.delete(name);
     };
   }, [name]);
-  return <iframe ref={node} class={on ? "pod-frame pod-frame--active" : "pod-frame"} title={title} src={src} />;
+  const classes = ["pod-frame"];
+  if (on) classes.push("pod-frame--active");
+  if (half) classes.push(`pod-frame--${half}`);
+  return <iframe ref={node} class={classes.join(" ")} title={title} src={src} />;
 }
 
 // Draws a frame per open pod into the box, in the order they were opened:
 // an iframe moved in the document loads its page again, so a move of the
 // tabs never reorders them. The active one fills the window under the
-// strip, the others stay loaded but hidden, and the listing is hidden while
-// one is active.
+// strip, or while split, it and the other one each fill their half, placed
+// by their class alone, as an iframe moved loads again; the others stay
+// loaded but hidden, and the listing is hidden while one is active.
 export function mountFrames(box: HTMLElement, listing: HTMLElement, framing: Framing): void {
   effect(() => {
     const active = state.active.value;
+    const split = state.split.value;
+    const halfOf = (name: string) => (!split ? null : name === split.left ? "left" : name === split.right ? "right" : null);
     const titles = new Map(state.tabs.value.map((tab) => [tab.name, tab.title]));
     render(<>{state.frames.value.map((frame) => (
-      <PodFrame key={frame.name} frame={frame} title={titles.get(frame.name) ?? ""} on={frame.name === active} framing={framing} />
+      <PodFrame key={frame.name} frame={frame} title={titles.get(frame.name) ?? ""} on={frame.name === active}
+        half={halfOf(frame.name)} framing={framing} />
     ))}</>, box);
     listing.hidden = active !== null;
     box.classList.toggle("pod-tabs-frames--active", active !== null);

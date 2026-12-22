@@ -2,7 +2,7 @@ import { focusTab } from "./focus";
 import { write } from "./fragment";
 import { frameOf } from "./frames";
 import { askSeen, markSeen } from "./seen";
-import { activated, closed, moved, opened, pods, state, type Tab } from "./state";
+import { activated, closed, moved, opened, pods, splitted, state, unsplit, type Tab } from "./state";
 import { tabOf } from "./strip";
 
 // The island's actions: each writes the state, which draws the strip and
@@ -16,13 +16,33 @@ export function add(name: string, hash: string): void {
   opened(name, title, href + hash);
 }
 
-// Activating a tab first posts the framed page's revision, so what it shows
-// counts as read.
+// Activating a tab first posts the framed page's revision, and that of a
+// pod it brings to show beside it, so what they show counts as read.
 export function activate(name: string): void {
+  const was = state.shown.value;
   activated(name);
   write();
   tabOf(name)?.tab.scrollIntoView({ block: "nearest", inline: "nearest" });
+  for (const each of state.shown.value) {
+    if (each !== name && !was.includes(each)) markSeen(each, frameOf(each));
+  }
   markSeen(name, frameOf(name));
+}
+
+// The open pod shown beside the active one, in the right half, and
+// activated there.
+export function split(name: string): void {
+  const left = state.active.value;
+  if (left === null || left === name || state.split.value) return;
+  splitted(left, name, "left");
+  activate(name);
+}
+
+// The active pod shown alone, the other keeping its tab.
+export function join(): void {
+  unsplit();
+  write();
+  askSeen();
 }
 
 // Each time the listing shows again, the index's own script is told, so it
@@ -35,14 +55,16 @@ export function showListing(): void {
 }
 
 // The tab closed, its right neighbour activated if it was active, else its
-// left, else the listing.
+// left, else the listing; while split, the pod in the other half instead.
 export function close(name: string): void {
+  const was = state.active.value;
   const at = closed(name);
   if (at < 0) return;
-  if (name === state.active.value) {
+  if (name === was) {
     const tabs = state.tabs.value;
-    const next = tabs[at] ?? tabs[at - 1] ?? null;
-    if (next) activate(next.name);
+    const beside = state.active.value === name ? null : state.active.value;
+    const next = beside ?? tabs[at]?.name ?? tabs[at - 1]?.name ?? null;
+    if (next) activate(next);
     else showListing();
   } else {
     write();
