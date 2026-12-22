@@ -603,6 +603,37 @@ class ItalicTests(unittest.TestCase):
                 self.assertEqual([(e.tag, e.text()) for e in node.elements], [(inner, "b")])
                 self.assertNotIn("*", p.text())
 
+    def test_bold_and_italic_nest_three_deep_either_way(self):
+        for source, tags in (("*Please **read the *entire* note** today.*", ("em", "strong", "em")),
+                             ("**a *b **c** d* e**", ("strong", "em", "strong"))):
+            with self.subTest(source=source):
+                (node,) = self.body(source + "\n").elements
+                for tag in tags:
+                    (node,) = node.elements
+                    self.assertEqual(node.tag, tag)
+                self.assertEqual(node.elements, [])
+                self.assertNotIn("*", parse(to_body(source + "\n")).text())
+
+    def test_a_stray_star_between_two_double_stars_leaves_them_as_typed(self):
+        for source in ("Match **/*.test.ts and **/*.spec.ts here.",
+                       "src/**/*.py and tests/**/*.py",
+                       "Pass **kwargs and *args to **opts"):
+            for template in ("{}\n", "- {}\n", "| {} |\n|---|\n| {} |\n"):
+                with self.subTest(source=source, template=template):
+                    root = self.body(template.format(source, source))
+                    self.assertEqual(root.find_all("strong") + root.find_all("em"), [])
+                    self.assertIn(source, root.text())
+        bold, spaced = self.body("**bold**\n\n** a **\n").elements
+        self.assertEqual([(e.tag, e.text()) for e in bold.elements], [("strong", "bold")])
+        self.assertEqual([(e.tag, e.text()) for e in spaced.elements], [("strong", " a ")])
+
+    def test_a_bare_url_after_a_bold_a_stray_star_keeps_from_opening_keeps_its_stars(self):
+        (p,) = self.body("**/*.ts https://example.com/a**b\n").elements
+        (link,) = p.elements
+        self.assertEqual((link.attrs, link.text()),
+                         ({"href": "https://example.com/a**b"}, "https://example.com/a**b"))
+        self.assertEqual(p.text(), "**/*.ts https://example.com/a**b")
+
     def test_italic_around_a_link_and_inside_its_text(self):
         (p,) = self.body("*[a link](a.md)* and [an *italic* word](b.md)\n").elements
         em, link = p.elements
@@ -660,7 +691,8 @@ class ItalicTests(unittest.TestCase):
                          ({"href": "https://example.com/c"}, "https://example.com/c"))
 
     def test_many_unclosed_stars_convert_quickly(self):
-        for source in ("*a " * 20000, "**x " + "*a `b` [c](d.md) " * 5000):
+        for source in ("*a " * 20000, "**x " + "*a `b` [c](d.md) " * 5000,
+                       "*x " + "**a " * 20000, "**x *y " + "**a *b " * 5000):
             with self.subTest(source=source[:20]):
                 started = time.monotonic()
                 self.assertEqual(parse(to_body(source)).find_all("em"), [])

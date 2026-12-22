@@ -55,7 +55,8 @@ and not before another `*`. A `*` before `.` or `/` never opens one, so file
 patterns such as `*.py` and `src/*/a` stay as typed, and `_` is always text.
 Bold and italic are matched together, after bare URLs, each inside the other
 too, and neither reaches into a code span or the target of a drawn link, nor
-closes in another element than it opened in.
+closes in another element than it opened in. Either holds a `*` only in a
+whole italic or bold inside it, so `**/*.py and **/*.ts` stays as typed.
 """
 
 from __future__ import annotations
@@ -112,17 +113,25 @@ _BARE_URL = re.compile(
 # In the same text once bare URLs are drawn: a code element, passed over
 # whole, a link's opening or closing tag, passed over alone so emphasis is
 # read in its text, or a `*`, where a bold or an italic may open. Either
-# holds whole code elements and links, and any other character but `<`, so it
-# never closes inside an element it did not open in. An italic `*` opens
-# before a character that is not a space, `*`, `.` or `/` (so `*.py` and
-# `src/*/a` stay as typed) and closes after one that is not a space or `*`,
-# and not before a `*`.
+# holds whole code elements and links, any other character but `<` and `*`,
+# and a `*` only in a whole italic or bold inside it, up to three deep: so it
+# never closes inside an element it did not open in, a stray `*` (as in
+# `**/*.py`) keeps it from opening, and an inner pair is passed over whole.
+# An italic `*` opens before a character that is not a space, `*`, `.` or
+# `/` (so `*.py` and `src/*/a` stay as typed) and closes after one that is
+# not a space or `*`, and not before a `*`.
 _MARKUP = re.compile(rf"{_CODE}|</?a\b[^>]*>|\*")
 _LINKED = rf"<a [^>]*>(?:{_CODE}|[^<])*</a>"
-_HELD = rf"(?:{_CODE}|{_LINKED}|[^<])"
-_BOLD = re.compile(rf"\*\*({_HELD}+?)\*\*")
-_ITALIC = re.compile(rf"\*({_HELD}+?)(?<![\s*])\*(?!\*)")
-_ITALIC_OPEN = re.compile(r"\*(?![\s*./])")
+_UNIT = rf"(?:{_CODE}|{_LINKED}|[^<*])"
+_OPEN = r"\*(?![\s*./])"
+_CLOSE = r"(?<![\s*])\*(?!\*)"
+_INNER_BOLD = rf"\*\*{_UNIT}+?\*\*"
+_INNER_ITALIC = rf"{_OPEN}{_UNIT}+?{_CLOSE}"
+_MIDDLE_BOLD = rf"\*\*(?:{_UNIT}|{_INNER_ITALIC})+?\*\*"
+_MIDDLE_ITALIC = rf"{_OPEN}(?:{_UNIT}|{_INNER_BOLD})+?{_CLOSE}"
+_BOLD = re.compile(rf"\*\*((?:{_UNIT}|{_MIDDLE_ITALIC})+?)\*\*")
+_ITALIC = re.compile(rf"{_OPEN}((?:{_UNIT}|{_MIDDLE_BOLD})+?){_CLOSE}")
+_BOLD_HELD = re.compile(rf"(?:{_UNIT}|{_MIDDLE_ITALIC})*")
 # What a bare URL never ends with, as against what it may hold in pairs.
 _URL_TRAIL = ".,;:"
 _URL_PAIRS = {")": "(", "]": "["}
@@ -246,8 +255,12 @@ def _bare_urls(text: str) -> str:
 
 def _bare_url(m: re.Match) -> str:
     url = html.unescape(m.group(2))
-    # Inside a bold, the URL ends at its first `**`, which closes the bold.
-    in_bold = re.sub(_CODE, "", m.string[:m.start()]).count("**") % 2 == 1
+    # Inside a bold, the URL ends at its first `**`, which closes the bold:
+    # one is open when the text before the URL, outside code, holds an odd
+    # count of `**` and what follows the last is what a bold may hold.
+    before = re.sub(_CODE, "", m.string[:m.start()])
+    in_bold = before.count("**") % 2 == 1 and _BOLD_HELD.fullmatch(
+        before, before.rfind("**") + 2) is not None
     end = url.find("**") if in_bold and "**" in url else len(url)
     while end:
         last = url[end - 1]
@@ -268,33 +281,20 @@ def _bare_url(m: re.Match) -> str:
 
 
 def _emphasis(text: str) -> str:
-    """`text` with its bold and italic drawn, each inside the other too."""
+    """`text` with its bold and italic drawn, each inside the other too.
+
+    An opener with no closer stops at the first stray `*` after it, so
+    unclosed stars convert in linear time."""
     parts = []
     at = pos = 0
-    # A bold or an italic opener with no closer means no later one of its
-    # kind has one either, to the end of the link text it is in (or, outside
-    # links, the end of `text`, links passed over whole), as any closer a
-    # later one could take it could take too. So none is tried there, and
-    # unclosed stars convert in linear time.
-    bold_shut = italic_shut = False
-    outside = (False, False)
     while m := _MARKUP.search(text, pos):
         pos = m.end()
-        if m.group().startswith("<a"):
-            outside = (bold_shut, italic_shut)
-            bold_shut = italic_shut = False
-        elif m.group() == "</a>":
-            bold_shut, italic_shut = outside
         if m.group() != "*":  # a code element or a link tag, kept as is
             continue
         start = m.start()
-        found = None
-        if not bold_shut and text.startswith("**", start):
-            found, tag = _BOLD.match(text, start), "strong"
-            bold_shut = not found
-        if not found and not italic_shut and _ITALIC_OPEN.match(text, start):
+        found, tag = _BOLD.match(text, start), "strong"
+        if not found:
             found, tag = _ITALIC.match(text, start), "em"
-            italic_shut = not found
         if found:
             parts += [text[at:start], f"<{tag}>{_emphasis(found.group(1))}</{tag}>"]
             at = pos = found.end()

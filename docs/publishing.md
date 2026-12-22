@@ -224,7 +224,8 @@ The converter (`lotuspod.features.publish.markdown.to_body`) takes a small subse
   that is neither a space nor a `*`, and closes it only after one, so
   `2 * 3 * 4` stays as typed; a `*` before `.` or `/` never opens it, so file
   patterns such as `*.jsonl` and `src/*/a/*.py` keep their stars, and `_` is
-  always text.
+  always text. Bold or italic holds a `*` only in a whole italic or bold
+  inside it, so `**/*.py and **/*.ts` stays as typed too.
 - Fenced code: a `mermaid` fence becomes a `<pre class="mermaid">` diagram
   block, a `calltree` fence a static call tree, and any other fence a
   `<pre><code>` block. A `mermaid id=NAME` fence names its diagram: its `pre`
