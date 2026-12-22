@@ -290,7 +290,7 @@ def _emphasis(text: str) -> str:
         if m.group() != "*":  # a code element or a link tag, kept as is
             continue
         start = m.start()
-        found = tag = None
+        found = None
         if not bold_shut and text.startswith("**", start):
             found, tag = _BOLD.match(text, start), "strong"
             bold_shut = not found
