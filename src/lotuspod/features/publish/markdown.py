@@ -294,7 +294,9 @@ def _emphasis(text: str) -> str:
             continue
         start = m.start()
         found, tag = _BOLD.match(text, start), "strong"
-        if not found:
+        # No italic opens on the second `*` of a `**` left as text, so a
+        # bold refused for a stray `*`, as in `**src/*.py**`, stays whole.
+        if not found and not (start > at and text[start - 1] == "*"):
             found, tag = _ITALIC.match(text, start), "em"
         if found:
             parts += [text[at:start], f"<{tag}>{_emphasis(found.group(1))}</{tag}>"]

@@ -627,6 +627,19 @@ class ItalicTests(unittest.TestCase):
         self.assertEqual([(e.tag, e.text()) for e in bold.elements], [("strong", "bold")])
         self.assertEqual([(e.tag, e.text()) for e in spaced.elements], [("strong", " a ")])
 
+    def test_a_bold_refused_for_a_star_after_a_word_keeps_every_star(self):
+        for source in ("**src/*.py** z", "**count(*)** rows", "**Required* fields**",
+                       "Run **rm build/*.o** first."):
+            for template in ("{}\n", "- {}\n", "| {} |\n|---|\n| {} |\n"):
+                with self.subTest(source=source, template=template):
+                    root = self.body(template.format(source, source))
+                    self.assertEqual(root.find_all("em") + root.find_all("strong"), [])
+                    self.assertIn(source, root.text())
+        (p,) = self.body("***a* b**\n").elements
+        (strong,) = p.children
+        self.assertEqual((strong.tag, strong.text()), ("strong", "a b"))
+        self.assertEqual([(e.tag, e.text()) for e in strong.elements], [("em", "a")])
+
     def test_a_bare_url_after_a_bold_a_stray_star_keeps_from_opening_keeps_its_stars(self):
         (p,) = self.body("**/*.ts https://example.com/a**b\n").elements
         (link,) = p.elements
