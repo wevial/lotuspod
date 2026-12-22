@@ -24,8 +24,8 @@ from lotuspod.features.publish import markdown
 _LIST_MARKER = re.compile(r" *(?:([0-9]{1,9})[.)]|[-*+])(?: (.*)|$)", re.DOTALL)
 # Each opening bracket of a node shape, longest first, with the closings it takes.
 _SHAPES = {
-    "(((": (")))",), "((": ("))",), "([": ("])",), "[(": (")]",), "[[": ("]]",),
-    "{{": ("}}",), "[/": ("/]", "\\]"), "[\\": ("\\]", "/]"),
+    "(((": (")))",), "((": ("))",), "([": ("])",), "(-": ("-)",), "[(": (")]",),
+    "[[": ("]]",), "[|": ("]",), "{{": ("}}",), "[/": ("/]", "\\]"), "[\\": ("\\]", "/]"),
     "[": ("]",), "(": (")",), "{": ("}",), ">": ("]",),
 }
 # A node's id and opening bracket, or edge text, which is passed over: a
@@ -74,6 +74,10 @@ def node_labels(line: str) -> list[str]:
         at = m.end()
         if m.group(1) is None:
             continue
+        if m.group(1) == "[|":  # `[|NAME:VALUE|label]`
+            at = line.find("|", at) + 1
+            if not at:
+                continue
         quoted = _QUOTED.match(line, at)
         if quoted:
             closing = next((closing for closing in _SHAPES[m.group(1)]

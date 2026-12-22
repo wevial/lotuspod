@@ -107,12 +107,16 @@ class LabelTests(unittest.TestCase):
         for opening, closing in (("[", "]"), ("(", ")"), ("{", "}"), ("((", "))"),
                                  ("([", "])"), ("[(", ")]"), ("[[", "]]"), ("{{", "}}"),
                                  ("[/", "/]"), ("[\\", "\\]"), ("[/", "\\]"), ("[\\", "/]"),
-                                 (">", "]"), ("(((", ")))")):
+                                 (">", "]"), ("(((", ")))"), ("(-", "-)"),
+                                 ("[|borders:lt|", "]")):
             for written in ("1. Step", '"1. Step"'):
                 with self.subTest(opening=opening, closing=closing, written=written):
                     node = opening + written + closing
                     self.assertEqual(found(page("graph TD", f"  A-->B{node}")),
                                      [(5, "1. Step", "1 · Step")])
+
+    def test_a_round_node_opened_as_an_ellipse_has_no_label(self):
+        self.assertEqual(found(page("flowchart LR", "  A(- item) --> B")), [])
 
     def test_a_quoted_label_may_hold_brackets_and_a_line_several_nodes(self):
         text = page("%%{init: {\"layout\": \"elk\"}}%%", "flowchart LR",
