@@ -28,8 +28,12 @@ _SHAPES = {
     "{{": ("}}",), "[/": ("/]", "\\]"), "[\\": ("\\]", "/]"),
     "[": ("]",), "(": (")",), "{": ("}",), ">": ("]",),
 }
+# A node's id and opening bracket, or edge text, which is passed over: a
+# `|...|` label, a quoted string outside a node, or the text of
+# `-- text -->`, `== text ==>` or `-. text .->` (a link start, then a space).
 _NODE = re.compile(r"(?<!\w)\w+(?:-\w+)*("
-                   + "|".join(re.escape(opening) for opening in _SHAPES) + ")")
+                   + "|".join(re.escape(opening) for opening in _SHAPES) + ")"
+                   r'|\|[^|]*\||"[^"]*"|(?:--|==|-\.)\s.*?(?:--[-xo>]|==[=xo>]|\.-)')
 _QUOTED = re.compile(r'\s*"([^"]*)"\s*')
 # The first words of the lines that hold no node.
 _NOT_NODES = {"subgraph", "style", "classDef", "class", "click", "linkStyle"}
@@ -63,6 +67,8 @@ def node_labels(line: str) -> list[str]:
     at = 0
     while m := _NODE.search(line, at):
         at = m.end()
+        if m.group(1) is None:
+            continue
         quoted = _QUOTED.match(line, at)
         if quoted:
             closing = next((closing for closing in _SHAPES[m.group(1)]

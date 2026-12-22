@@ -116,10 +116,11 @@ still publishes, its diagram as written:
 warning: plan: line 5: diagram label "1. Timeline" will show as "Unsupported markdown: list"; try "1 · Timeline"
 ```
 
-The line is the label's in the source file. A bullet's suggestion is the label
-without its marker. `1.Timeline`, `-item` and `3.5 MB` draw as written and get
-no warning. Edge labels, subgraph titles, other diagrams and HTML pages are not
-checked.
+The line is the label's in the source file; over ssh, a diagram after an
+`html live file=` fence is named by its line once that file is inlined. A
+bullet's suggestion is the label without its marker. `1.Timeline`, `-item` and
+`3.5 MB` draw as written and get no warning. Edge labels, subgraph titles,
+other diagrams and HTML pages are not checked.
 
 Render gives each diagram, and each `/media/` image in a figure, the id and
 hash a comment on a spot of it keeps (`data-spot` and `data-spot-hash` on its

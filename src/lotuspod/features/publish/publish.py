@@ -372,7 +372,8 @@ def cmd_publish(args: argparse.Namespace) -> int:
             f"{label} has no title: give it a first '# ' line or h1, or pass --title"
         )
     widgets.render(body, name)  # validate before creating or writing the site
-    # Read before live file fences are inlined, so its lines are the source's.
+    # Read before live file fences are inlined, so its lines are the source's;
+    # a source archive (over ssh) arrives with them inlined.
     warnings = (diagram_labels.warnings(name, normalized(source))
                 if given_fmt == "markdown" else [])
     revision = source_revision(data)
