@@ -33,16 +33,27 @@
 // "Find a pod" button and Cmd+K on a Mac or Ctrl+K elsewhere, in the index or
 // in a framed page ("lotuspod:find"), and hands back the pod chosen
 // ("lotuspod:open"), opened as a link would be, its tab focused.
+//
+// "Split view", there while a pod shows, asks the finder for a pod to show
+// in the right half beside it; a finder closed with none chosen splits
+// nothing ("lotuspod:find-closed"). While split, a press or focus in a half
+// makes it active, a pod chosen anywhere shows in the active half (or makes
+// the other half active, if it shows there), and the address reads
+// &split=LEFT,RIGHT after &on=. Pressed again, or once either pod's tab
+// closes, the pod left active shows alone.
 
 import { focusTab, focusing } from "./focus";
 import { loadedAt, write } from "./fragment";
 import { mountFrames } from "./frames";
-import { askFinder, findKey, follow, openPod } from "./links";
+import { askFinder, findKey, follow, openBeside, openPod } from "./links";
 import { moves } from "./moves";
 import { TICKS, askSeen } from "./seen";
-import { isOpen, pods, readPods, retitled, state } from "./state";
+import { isOpen, pods, readPods, retitled, splitted, state } from "./state";
 import { mountStrip, tabOf } from "./strip";
-import { activate, add, close, showListing } from "./tabs";
+import { activate, add, close, join, showListing, widen } from "./tabs";
+
+// The width from which two pods show side by side, as pod-tabs.css reads it.
+const SIDE_BY_SIDE = "(min-width: 60rem)";
 
 function start(main: HTMLElement): void {
   readPods();
@@ -50,6 +61,8 @@ function start(main: HTMLElement): void {
   bar.className = "pod-tabs-bar";
   const box = document.createElement("div");
   box.className = "pod-tabs-frames";
+  // The finder was asked for a pod to show beside the active one.
+  let beside = false;
   const strip = mountStrip(bar, {
     home: () => {
       if (state.active.value !== null) showListing();
@@ -59,13 +72,30 @@ function start(main: HTMLElement): void {
     },
     close,
     find: () => askFinder(false),
+    split: () => {
+      if (state.split.value) {
+        join();
+      } else {
+        beside = true;
+        askFinder(false);
+      }
+    },
   });
-  mountFrames(box, main, { follow, findKey });
+  mountFrames(box, main, {
+    follow,
+    findKey,
+    enter: (name) => {
+      if (state.active.value !== name && state.shown.value.includes(name)) activate(name);
+    },
+  });
   document.body.prepend(bar);
   main.after(box);
   focusing(bar);
   moves(strip);
 
+  const media = matchMedia(SIDE_BY_SIDE);
+  widen(media.matches);
+  media.addEventListener("change", () => widen(media.matches));
   window.addEventListener("keydown", findKey, true);
   // A pod listed since the index loaded comes with its title and link.
   document.addEventListener("lotuspod:open", (event) => {
@@ -73,9 +103,15 @@ function start(main: HTMLElement): void {
     if (typeof name === "string" && typeof title === "string" && typeof href === "string") {
       pods.set(name, { title, href });
     }
+    const split = beside;
+    beside = false;
     if (!pods.has(name)) return;
-    openPod(name, "");
+    if (split) openBeside(name);
+    else openPod(name, "");
     focusTab(tabOf(name)!.title);
+  });
+  document.addEventListener("lotuspod:find-closed", () => {
+    beside = false;
   });
   document.addEventListener("click", (event) => follow(event, null));
   // A pod open in a tab but no longer listed is kept as it was. The strip,
@@ -100,8 +136,9 @@ function start(main: HTMLElement): void {
     if (TICKS.has((event as CustomEvent).detail.what)) askSeen();
   });
 
-  // The tabs the address names, in its order, the listing's pods alone.
-  // The head's theme script hid the listing under that address
+  // The tabs the address names, in its order, the listing's pods alone, and
+  // the two side by side when both are open tabs and the active one is
+  // either. The head's theme script hid the listing under that address
   // (core/ts/theme-head.js): it shows again once the active tab's frame has
   // replaced it, or once none of the named tabs is there to activate.
   const named = loadedAt();
@@ -110,6 +147,11 @@ function start(main: HTMLElement): void {
       if (pods.has(name) && !isOpen(name)) add(name, name === named.on && named.at ? `#${named.at}` : "");
     }
     if (named.on !== null && isOpen(named.on)) {
+      const [left, right, more] = named.split;
+      if (left !== undefined && right !== undefined && more === undefined && left !== right &&
+          isOpen(left) && isOpen(right) && (named.on === left || named.on === right)) {
+        splitted(left, right);
+      }
       activate(named.on);
       opening();
       return;

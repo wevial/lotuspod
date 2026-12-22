@@ -6,11 +6,16 @@
    and white semibold text. A tab not active may carry a dot: amber for a new
    version, orchid for new replies, its words for a screen reader alone. A "+"
    follows the last tab and "Find a pod", with its key, ends the strip; both
-   open the finder (features/index/theme/pod-finder.css). A tab dragged along
-   the strip rides above the others on the surface, lavender-edged, while they
-   slide aside to show where it lands. The active
+   open the finder (features/index/theme/pod-finder.css). "Split view", an
+   icon before "Find a pod" while a pod shows, sits on the glow while pressed.
+   A tab dragged along the strip rides above the others on the surface,
+   lavender-edged, while they slide aside to show where it lands. The active
    tab's frame fills the window under the strip; the others keep their place,
-   loaded and hidden. */
+   loaded and hidden. While split, on a window 60rem wide or more, the active
+   pod and the other one shown each fill their half, a hairline between them,
+   and the other one's tab sits on the surface with a hairline rule under it;
+   narrower, the active pod alone fills the window and "Split view" is
+   hidden. */
 .pod-tabs-bar {
   align-items: stretch;
   background: var(--color-deep-night);
@@ -25,6 +30,7 @@
 
 .pod-tabs-home,
 .pod-tabs-new,
+.pod-tabs-split,
 .pod-tabs-find,
 .pod-tab-title,
 .pod-tab-close {
@@ -144,6 +150,24 @@
   padding: 0 0.9rem;
 }
 
+.pod-tabs-split {
+  align-items: center;
+  border-left: 1px solid var(--hairline);
+  color: var(--color-muted-lavender);
+  display: none;
+  flex: none;
+  padding: 0 0.9rem;
+}
+
+.pod-tabs-split[aria-pressed="true"] {
+  background: var(--color-glow);
+  color: var(--color-white);
+}
+
+.pod-tabs-split-icon {
+  display: block;
+}
+
 .pod-tabs-find {
   align-items: center;
   border-left: 1px solid var(--hairline);
@@ -156,6 +180,7 @@
 }
 
 .pod-tabs-new:hover,
+.pod-tabs-split:hover,
 .pod-tabs-find:hover {
   background: var(--color-surface);
   color: var(--color-white);
@@ -176,6 +201,7 @@
    (features/index/ts/pod-tabs.js) and rings nothing. */
 .pod-tabs-home:focus-visible,
 .pod-tabs-new:focus-visible,
+.pod-tabs-split:focus-visible,
 .pod-tabs-find:focus-visible,
 .pod-tab:has(.pod-tab-title:focus-visible:not(.pod-tab-title--quiet)),
 .pod-tab-close:focus-visible {
@@ -234,4 +260,38 @@
 
 .pod-tabs-frames--active .pod-frame--active {
   visibility: visible;
+}
+
+@media (min-width: 60rem) {
+  .pod-tabs-split {
+    display: flex;
+  }
+
+  .pod-tab--beside {
+    background: var(--color-surface);
+  }
+
+  .pod-tab--beside:not(.pod-tab--dragging) {
+    box-shadow: inset 0 -2px 0 var(--hairline-strong);
+  }
+
+  .pod-tab--beside:not(:hover, .pod-tab--dragging) {
+    color: var(--color-pale-lavender);
+  }
+
+  .pod-frame--left,
+  .pod-frame--right {
+    width: 50%;
+  }
+
+  .pod-frame--right {
+    border-left: 1px solid var(--hairline);
+    box-sizing: border-box;
+    left: 50%;
+  }
+
+  .pod-tabs-frames--active .pod-frame--left,
+  .pod-tabs-frames--active .pod-frame--right {
+    visibility: visible;
+  }
 }

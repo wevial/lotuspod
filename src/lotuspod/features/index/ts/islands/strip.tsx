@@ -12,6 +12,7 @@ export interface StripActions {
   pick(name: string): void;
   close(name: string): void;
   find(): void;
+  split(): void;
 }
 
 // A tab's own nodes, by its pod's name, while it is drawn.
@@ -37,11 +38,12 @@ function DotMark({ kind }: { kind: Dot }) {
 interface TabProps {
   tab: Tab;
   on: boolean;
+  beside: boolean;
   dot: Dot | null;
   actions: StripActions;
 }
 
-function PodTab({ tab: { name, title }, on, dot, actions }: TabProps) {
+function PodTab({ tab: { name, title }, on, beside, dot, actions }: TabProps) {
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
@@ -52,7 +54,7 @@ function PodTab({ tab: { name, title }, on, dot, actions }: TabProps) {
     };
   }, [name]);
   return (
-    <div ref={box} class={on ? "pod-tab pod-tab--active" : "pod-tab"} data-page={name}>
+    <div ref={box} class={on ? "pod-tab pod-tab--active" : beside ? "pod-tab pod-tab--beside" : "pod-tab"} data-page={name}>
       <button ref={button} type="button" class="pod-tab-title" aria-current={on ? "page" : undefined}
         onClick={() => actions.pick(name)}>
         <span class="pod-tab-name">{title}</span>
@@ -64,28 +66,45 @@ function PodTab({ tab: { name, title }, on, dot, actions }: TabProps) {
   );
 }
 
+// A rectangle divided down the middle.
+function SplitIcon() {
+  return (
+    <svg class="pod-tabs-split-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+      <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.25" />
+      <path d="M8 2.5v11" stroke="currentColor" stroke-width="1.25" />
+    </svg>
+  );
+}
+
 interface BarProps {
   tabs: readonly Tab[];
   active: string | null;
+  shown: readonly string[];
   seen: Parameters<typeof dotOf>[0];
   said: string;
   actions: StripActions;
   strip: { current: HTMLDivElement | null };
 }
 
-// The "Lotuspod" button, the strip of tabs with its "+", "Find a pod" and
-// the polite live region a key move speaks in.
-function Bar({ tabs, active, seen, said, actions, strip }: BarProps) {
+// The "Lotuspod" button, the strip of tabs with its "+", "Split view" while
+// a pod shows, "Find a pod" and the polite live region a key move speaks
+// in.
+function Bar({ tabs, active, shown, seen, said, actions, strip }: BarProps) {
   return (
     <>
       <button type="button" class="pod-tabs-home" aria-current={active === null ? "page" : undefined}
         onClick={actions.home}>Lotuspod</button>
       <div ref={strip} class="pod-tabs" role="group" aria-label="Open pods">
         {tabs.map((tab) => (
-          <PodTab key={tab.name} tab={tab} on={tab.name === active} dot={dotOf(seen, tab.name, active)} actions={actions} />
+          <PodTab key={tab.name} tab={tab} on={tab.name === active} beside={shown.includes(tab.name)}
+            dot={dotOf(seen, tab.name, shown)} actions={actions} />
         ))}
         <button type="button" class="pod-tabs-new" aria-label="Open a pod in a new tab" onClick={actions.find}>+</button>
       </div>
+      {active !== null && (
+        <button type="button" class="pod-tabs-split" aria-label="Split view" aria-pressed={shown.length > 1 ? "true" : "false"}
+          onClick={actions.split}><SplitIcon /></button>
+      )}
       <button type="button" class="pod-tabs-find" aria-keyshortcuts={MAC ? "Meta+K" : "Control+K"} onClick={actions.find}>
         <span class="pod-tabs-find-text">Find a pod</span>
         <kbd class="pod-tabs-find-key">{MAC ? "⌘K" : "Ctrl K"}</kbd>
@@ -101,7 +120,7 @@ function Bar({ tabs, active, seen, said, actions, strip }: BarProps) {
 export function mountStrip(bar: HTMLElement, actions: StripActions): HTMLDivElement {
   const strip: { current: HTMLDivElement | null } = { current: null };
   effect(() => {
-    render(<Bar tabs={state.tabs.value} active={state.active.value} seen={state.seen.value}
+    render(<Bar tabs={state.tabs.value} active={state.active.value} shown={state.shown.value} seen={state.seen.value}
       said={state.said.value} actions={actions} strip={strip} />, bar);
   });
   return strip.current!;

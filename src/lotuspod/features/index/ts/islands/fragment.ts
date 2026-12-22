@@ -1,8 +1,8 @@
 import { state } from "./state";
 
-// #tabs=NAME,NAME&on=NAME&at=FRAGMENT&view=activity, each part but the first
-// optional; &at= is only ever read.
-export const FRAGMENT = /^#tabs=([^&]*)(?:&on=([^&]*)(?:&at=([^&]*))?)?(?:&view=activity)?$/;
+// #tabs=NAME,NAME&on=NAME&at=FRAGMENT&split=LEFT,RIGHT&view=activity, each
+// part but the first optional; &at= is only ever read.
+export const FRAGMENT = /^#tabs=([^&]*)(?:&on=([^&]*)(?:&at=([^&]*))?(?:&split=([^&]*))?)?(?:&view=activity)?$/;
 
 // The fragment the address had before any tab was open, for an index with
 // no views to switch. Under the tabs' fragment it was loaded with, that is
@@ -26,6 +26,10 @@ export function write(): void {
   if (tabs.length) {
     fragment = `#tabs=${tabs.map((tab) => encodeURIComponent(tab.name)).join(",")}`;
     if (state.active.value !== null) fragment += `&on=${encodeURIComponent(state.active.value)}`;
+    const split = state.split.value;
+    if (state.active.value !== null && split) {
+      fragment += `&split=${encodeURIComponent(split.left)},${encodeURIComponent(split.right)}`;
+    }
     if (view === "activity") fragment += "&view=activity";
   }
   history.replaceState(history.state, "", location.pathname + location.search + fragment);
@@ -40,14 +44,15 @@ function decode(part: string): string {
 }
 
 // What the address the index loaded at names: its tabs in order, the
-// active one and the fragment that one opens at; null without the tabs'
-// fragment.
-export function loadedAt(): { names: string[]; on: string | null; at: string } | null {
+// active one, the fragment that one opens at and the pods side by side;
+// null without the tabs' fragment.
+export function loadedAt(): { names: string[]; on: string | null; at: string; split: string[] } | null {
   const named = FRAGMENT.exec(location.hash);
   if (!named) return null;
   return {
     names: named[1]!.split(",").map(decode),
     on: named[2] === undefined ? null : decode(named[2]),
     at: named[3] === undefined ? "" : decode(named[3]),
+    split: named[4] === undefined ? [] : named[4].split(",").map(decode),
   };
 }

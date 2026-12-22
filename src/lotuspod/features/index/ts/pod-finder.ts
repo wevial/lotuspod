@@ -24,7 +24,8 @@
 // button then has focus; Cmd+Enter or a Cmd-click on a Mac (Ctrl elsewhere)
 // opens its page in a new browser tab instead. Esc, the key again or a click
 // on the backdrop closes the finder, and focus goes back where it was, into a
-// framed pod's page too.
+// framed pod's page too. A close with no pod opened in a tab is told to the
+// tabs ("lotuspod:find-closed").
 (() => {
   interface Pod {
     name: string;
@@ -307,10 +308,12 @@
     askIndex();
   };
 
-  // Close the finder, focus back where it was unless restore is false.
+  // Close the finder, focus back where it was unless restore is false, as
+  // it is only for a pod opened in a tab.
   const hide = (restore: boolean) => {
     if (backdrop.hidden) return;
     backdrop.hidden = true;
+    if (restore) document.dispatchEvent(new CustomEvent("lotuspod:find-closed"));
     list.replaceChildren();
     shown = [];
     selected = -1;
