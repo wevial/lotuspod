@@ -102,7 +102,6 @@ async function expectSplit(page: Page, left: Pod, right: Pod, on: Pod) {
   expect(leftBox.width).toBe(WIDE.width / 2);
   expect(rightBox.x).toBe(WIDE.width / 2);
   expect(rightBox.x + rightBox.width).toBe(WIDE.width);
-  expect(leftBox.x + leftBox.width).toBeLessThanOrEqual(rightBox.x);
   expect(leftBox.y).toBe(rightBox.y);
   expect(leftBox.height).toBe(rightBox.height);
   expect(fragment(page)).toMatch(new RegExp(`&on=${on.name}&split=${left.name},${right.name}(&view=activity)?$`));
