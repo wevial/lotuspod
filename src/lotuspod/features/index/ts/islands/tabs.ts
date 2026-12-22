@@ -32,7 +32,7 @@ export function activate(name: string): void {
 // The open pod right shown beside left, the active one, in the right half,
 // and activated there.
 export function split(left: string, right: string): void {
-  splitted(left, right, "left");
+  splitted(left, right);
   activate(right);
 }
 

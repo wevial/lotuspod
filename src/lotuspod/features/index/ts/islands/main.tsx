@@ -144,7 +144,7 @@ function start(main: HTMLElement): void {
       const [left, right, more] = named.split;
       if (left !== undefined && right !== undefined && more === undefined && left !== right &&
           isOpen(left) && isOpen(right) && (named.on === left || named.on === right)) {
-        splitted(left, right, named.on === left ? "left" : "right");
+        splitted(left, right);
       }
       activate(named.on);
       opening();

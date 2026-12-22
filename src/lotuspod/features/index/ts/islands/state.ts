@@ -137,9 +137,9 @@ export function activated(name: string | null): void {
   });
 }
 
-// Two open pods side by side, the half on active, shown once a pod is.
-export function splitted(left: string, right: string, on: "left" | "right"): void {
-  split.value = { left, right, on };
+// Two open pods side by side, shown once one of them is activated.
+export function splitted(left: string, right: string): void {
+  split.value = { left, right, on: "left" };
 }
 
 // The active half's pod shown alone.
