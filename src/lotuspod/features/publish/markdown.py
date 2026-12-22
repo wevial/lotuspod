@@ -246,9 +246,7 @@ def _bare_urls(text: str) -> str:
 
 def _bare_url(m: re.Match) -> str:
     url = html.unescape(m.group(2))
-    # Inside a bold, the URL ends at its first `**`, which closes the bold:
-    # one is open when the text before the URL, outside code, holds an odd
-    # count of `**`.
+    # Inside a bold, the URL ends at its first `**`, which closes the bold.
     in_bold = re.sub(_CODE, "", m.string[:m.start()]).count("**") % 2 == 1
     end = url.find("**") if in_bold and "**" in url else len(url)
     while end:
