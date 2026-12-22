@@ -121,7 +121,7 @@ _MARKUP = re.compile(rf"{_CODE}|</?a\b[^>]*>|\*")
 _LINKED = rf"<a [^>]*>(?:{_CODE}|[^<])*</a>"
 _HELD = rf"(?:{_CODE}|{_LINKED}|[^<])"
 _BOLD = re.compile(rf"\*\*({_HELD}+?)\*\*")
-_ITALIC = re.compile(rf"\*(?![\s*./])({_HELD}+?)(?<![\s*])\*(?!\*)")
+_ITALIC = re.compile(rf"\*({_HELD}+?)(?<![\s*])\*(?!\*)")
 _ITALIC_OPEN = re.compile(r"\*(?![\s*./])")
 # What a bare URL never ends with, as against what it may hold in pairs.
 _URL_TRAIL = ".,;:"

@@ -563,7 +563,6 @@ class BareUrlTests(unittest.TestCase):
         self.assertLess(time.monotonic() - started, 2)
 
 
-
 class ItalicTests(unittest.TestCase):
     def body(self, text: str) -> _Node:
         return parse(to_body(text))
