@@ -408,9 +408,27 @@ test('a narrow window shows the active pod alone, and both halves again once wid
   expect(box.x).toBe(0);
   expect(box.width).toBe(NARROW.width);
   await expect(tabTitle(page, CHECKLIST)).toHaveAttribute('aria-current', 'page');
+  await expect(strip(page).locator('.pod-tab--beside')).toHaveCount(0);
+
+  // The pod hidden is not read: the listing left for the active pod posts
+  // its opening alone, and widening the window posts the other's.
+  const posted: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/seen' && request.method() === 'POST') {
+      posted.push(request.postDataJSON()?.page ?? '');
+    }
+  });
+  await home(page).click();
+  await expect(page.locator('main.index')).toBeVisible();
+  await tabTitle(page, CHECKLIST).click();
+  await expect(frame(page, CHECKLIST)).toBeVisible();
+  await expect.poll(() => posted).toContain(CHECKLIST.name);
+  await expect(frame(page, ARTICLE)).toBeHidden();
+  expect(posted).not.toContain(ARTICLE.name);
 
   await page.setViewportSize(WIDE);
   await expect(splitButton(page)).toBeVisible();
   await expectSplit(page, ARTICLE, CHECKLIST, CHECKLIST);
+  await expect.poll(() => posted).toContain(ARTICLE.name);
   expect(errors).toEqual([]);
 });

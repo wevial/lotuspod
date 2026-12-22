@@ -1042,7 +1042,8 @@ listing over both as ever, the split kept behind it: picking a tab or a pod
 there shows both halves again. The frames are only placed by their classes,
 never moved, so no pod loads again and each keeps its scroll position. On a
 window narrower than 60rem only the active pod shows, at full width, and
-"Split view" is hidden; widening the window shows both halves again.
+"Split view" is hidden; the other pod is not shown, so its tab may carry a
+dot and it is not read until widening the window shows both halves again.
 
 Closing the active tab activates its right neighbour, else its left one, else
 shows the listing, and focus moves to the newly active tab, else to the

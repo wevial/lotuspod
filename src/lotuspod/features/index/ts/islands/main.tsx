@@ -50,7 +50,10 @@ import { moves } from "./moves";
 import { TICKS, askSeen } from "./seen";
 import { isOpen, pods, readPods, retitled, splitted, state } from "./state";
 import { mountStrip, tabOf } from "./strip";
-import { activate, add, close, join, showListing } from "./tabs";
+import { activate, add, close, join, showListing, widen } from "./tabs";
+
+// The width from which two pods show side by side, as pod-tabs.css reads it.
+const SIDE_BY_SIDE = "(min-width: 60rem)";
 
 function start(main: HTMLElement): void {
   readPods();
@@ -90,6 +93,9 @@ function start(main: HTMLElement): void {
   focusing(bar);
   moves(strip);
 
+  const media = matchMedia(SIDE_BY_SIDE);
+  widen(media.matches);
+  media.addEventListener("change", () => widen(media.matches));
   window.addEventListener("keydown", findKey, true);
   // A pod listed since the index loaded comes with its title and link.
   document.addEventListener("lotuspod:open", (event) => {

@@ -2,7 +2,7 @@ import { focusTab } from "./focus";
 import { write } from "./fragment";
 import { frameOf } from "./frames";
 import { askSeen, markSeen } from "./seen";
-import { activated, closed, moved, opened, pods, splitted, state, unsplit, type Tab } from "./state";
+import { activated, closed, moved, opened, pods, splitted, state, unsplit, widened, type Tab } from "./state";
 import { tabOf } from "./strip";
 
 // The island's actions: each writes the state, which draws the strip and
@@ -34,6 +34,16 @@ export function activate(name: string): void {
 export function split(left: string, right: string): void {
   splitted(left, right);
   activate(right);
+}
+
+// The window wide enough for two pods side by side, or not: a pod that
+// comes to show beside the active one counts as read.
+export function widen(matches: boolean): void {
+  const was = state.shown.value;
+  widened(matches);
+  for (const each of state.shown.value) {
+    if (!was.includes(each)) markSeen(each, frameOf(each));
+  }
 }
 
 // The active pod shown alone, the other keeping its tab.

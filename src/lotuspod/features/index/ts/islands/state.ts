@@ -38,21 +38,24 @@ export interface Split {
 // The open pods' tabs in strip order and their frames in the order they
 // were opened, which a move leaves as it is; whether a pod shows rather than
 // the listing; the pod shown alone; the two pods side by side, kept behind
-// the listing; the seen route's pages as last answered 200, else null; and
-// what the live region last said.
+// the listing; whether the window is wide enough to show them; the seen
+// route's pages as last answered 200, else null; and what the live region
+// last said.
 const tabs = signal<readonly Tab[]>([]);
 const frames = signal<readonly Frame[]>([]);
 const showing = signal(false);
 const alone = signal<string | null>(null);
 const split = signal<Split | null>(null);
+const wide = signal(false);
 const seen = signal<Seen | null>(null);
 const said = signal("");
 // The active pod, null while the listing shows: the split's active half
 // while there is one, else the pod shown alone.
 const active = computed(() => (!showing.value ? null : split.value ? split.value[split.value.on] : alone.value));
-// The pods shown, left first.
+// The pods shown, left first: a narrow window shows the active one alone.
 const shown = computed<readonly string[]>(() =>
-  !showing.value ? [] : split.value ? [split.value.left, split.value.right] : alone.value === null ? [] : [alone.value]);
+  !showing.value ? [] : split.value && wide.value ? [split.value.left, split.value.right]
+    : active.value === null ? [] : [active.value]);
 
 export const state: {
   readonly tabs: ReadonlySignal<readonly Tab[]>;
@@ -140,6 +143,10 @@ export function activated(name: string | null): void {
 // Two open pods side by side, shown once one of them is activated.
 export function splitted(left: string, right: string): void {
   split.value = { left, right, on: "left" };
+}
+
+export function widened(matches: boolean): void {
+  wide.value = matches;
 }
 
 // The active half's pod shown alone.
