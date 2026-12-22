@@ -567,6 +567,16 @@ class ItalicTests(unittest.TestCase):
     def body(self, text: str) -> _Node:
         return parse(to_body(text))
 
+    def assertAsTyped(self, *sources: str) -> None:
+        """Each source, in a paragraph, a list item and a table, draws no
+        bold or italic and keeps every star."""
+        for source in sources:
+            for template in ("{}\n", "- {}\n", "| {} |\n|---|\n| {} |\n"):
+                with self.subTest(source=source, template=template):
+                    root = self.body(template.format(source, source))
+                    self.assertEqual(root.find_all("strong") + root.find_all("em"), [])
+                    self.assertIn(source, root.text())
+
     def test_italic_in_a_paragraph_a_list_item_a_blockquote_a_heading_and_a_table_cell(self):
         source = (
             "## A *text* heading\n"
@@ -615,26 +625,15 @@ class ItalicTests(unittest.TestCase):
                 self.assertNotIn("*", parse(to_body(source + "\n")).text())
 
     def test_a_stray_star_between_two_double_stars_leaves_them_as_typed(self):
-        for source in ("Match **/*.test.ts and **/*.spec.ts here.",
-                       "src/**/*.py and tests/**/*.py",
-                       "Pass **kwargs and *args to **opts"):
-            for template in ("{}\n", "- {}\n", "| {} |\n|---|\n| {} |\n"):
-                with self.subTest(source=source, template=template):
-                    root = self.body(template.format(source, source))
-                    self.assertEqual(root.find_all("strong") + root.find_all("em"), [])
-                    self.assertIn(source, root.text())
+        self.assertAsTyped("Match **/*.test.ts and **/*.spec.ts here.",
+                           "src/**/*.py and tests/**/*.py", "Pass **kwargs and *args to **opts")
         bold, spaced = self.body("**bold**\n\n** a **\n").elements
         self.assertEqual([(e.tag, e.text()) for e in bold.elements], [("strong", "bold")])
         self.assertEqual([(e.tag, e.text()) for e in spaced.elements], [("strong", " a ")])
 
     def test_a_bold_refused_for_a_star_after_a_word_keeps_every_star(self):
-        for source in ("**src/*.py** z", "**count(*)** rows", "**Required* fields**",
-                       "Run **rm build/*.o** first."):
-            for template in ("{}\n", "- {}\n", "| {} |\n|---|\n| {} |\n"):
-                with self.subTest(source=source, template=template):
-                    root = self.body(template.format(source, source))
-                    self.assertEqual(root.find_all("em") + root.find_all("strong"), [])
-                    self.assertIn(source, root.text())
+        self.assertAsTyped("**src/*.py** z", "**count(*)** rows", "**Required* fields**",
+                           "Run **rm build/*.o** first.")
         (p,) = self.body("***a* b**\n").elements
         (strong,) = p.children
         self.assertEqual((strong.tag, strong.text()), ("strong", "a b"))
