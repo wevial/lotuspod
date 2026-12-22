@@ -96,8 +96,8 @@ function PodFrame({ frame: { name, src }, title, on, half, framing }: FrameProps
 // an iframe moved in the document loads its page again, so a move of the
 // tabs never reorders them. The active one fills the window under the
 // strip, or while split, it and the other one each fill their half, placed
-// by their class alone, as an iframe moved loads again; the others stay
-// loaded but hidden, and the listing is hidden while one is active.
+// by their class alone; the others stay loaded but hidden, and the listing
+// is hidden while one is active.
 export function mountFrames(box: HTMLElement, listing: HTMLElement, framing: Framing): void {
   effect(() => {
     const active = state.active.value;
