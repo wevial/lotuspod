@@ -102,10 +102,29 @@ palette, built from `tokens.json` (surface fills, lavender lines and borders,
 pale lavender labels in the mono font on the night background). The text inside
 the block is left exactly as written, since Mermaid reads it verbatim; before
 the script runs, or without scripting, it reads as a code block. A body with no
-diagram block ships no script and no CDN reference at all. Render gives each
-diagram, and each `/media/` image in a figure, the id and hash a comment on a
-spot of it keeps (`data-spot` and `data-spot-hash` on its start tag, nothing
-else changed; see [Comments](comments.md#answers-and-comments)), and a visible
+diagram block ships no script and no CDN reference at all.
+
+Mermaid reads a node label as markdown, and draws one that starts like a list
+item as "Unsupported markdown: list" instead of the label. Publishing a
+markdown page prints a warning on standard error for each such node label of
+a `flowchart` or `graph` diagram in a `mermaid` fence, quoted or not, in any
+bracket shape: after any leading spaces, 1 to 9 digits and then `.` or `)`,
+or one of `-`, `*` and `+`, followed by a space or the label's end. The page
+still publishes, its diagram as written:
+
+```text
+warning: plan: line 5: diagram label "1. Timeline" will show as "Unsupported markdown: list"; try "1 · Timeline"
+```
+
+The line is the label's in the source file; over ssh, a diagram after an
+`html live file=` fence is named by its line once that file is inlined. A
+bullet's suggestion is the label without its marker. `1.Timeline`, `-item` and
+`3.5 MB` draw as written and get no warning. Edge labels, subgraph titles,
+other diagrams and HTML pages are not checked.
+
+Render gives each diagram, and each `/media/` image in a figure, the id and
+hash a comment on a spot of it keeps (`data-spot` and `data-spot-hash` on its
+start tag, nothing else changed; see [Comments](comments.md#answers-and-comments)), and a visible
 publish keeps each one's hashes in `NAME.targets.json` beside the page, which
 serve never answers.
 
