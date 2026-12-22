@@ -238,7 +238,14 @@ The converter (`lotuspod.features.publish.markdown.to_body`) takes a small subse
   work inside them.
 - Pipe tables: the first row is the header, and the dashed separator row is
   dropped.
-- `` `code spans` `` and `**bold**`.
+- Code spans in backticks, `**bold**` and `*italic*`, each inside the other
+  too. Italic follows the comment rules: a `*` opens it only before a
+  character that is neither a space nor a `*`, and closes it only after one,
+  so `2 * 3 * 4` stays as typed; a `*` before `.` or `/` never opens it, so
+  file patterns such as `*.jsonl` and `src/*/a/*.py` keep their stars, and
+  `_` is always text. Bold holds a `*` only in a whole italic inside it, so
+  `**/*.py and **/*.ts` stays as typed too; italic also holds a `*` that can
+  neither open nor close it, as in `*5 * 3 = 15*`.
 - Fenced code: a `mermaid` fence becomes a `<pre class="mermaid">` diagram
   block, a `calltree` fence a static call tree, and any other fence a
   `<pre><code>` block. A `mermaid id=NAME` fence names its diagram: its `pre`
@@ -287,7 +294,7 @@ folded row counts what it hides ("5 inside · 1 changed · 3 new"); Fold all
 folds every level under the roots, and Open all opens them again. Without
 scripts the tree shows in full.
 
-Images, links, bare URLs and calltree fences are Lotuspod's own, outside
+Images, links, bare URLs, italic and calltree fences are Lotuspod's own, outside
 the subset its reference converter takes. Everything from a
 `## Concrete commands` heading on is left out of the page, which keeps
 host-only commands off published pages. Reference-style links and task lists are not converted.

@@ -35,8 +35,8 @@ An inline link, `[TEXT](TARGET)` outside a code span or fence and not after
 `http:` or `https:` URL (its scheme in ASCII letters, any case), a
 `#anchor`, or a relative path (no `//` start and no `:` before its first
 `/`, `?` or `#`); any other target, `javascript:` and `mailto:` among them,
-stays text. Links are matched after code spans and before bold, so bold
-works around a link and inside its text.
+stays text. Links are matched after code spans and before bold and italic,
+so both work around a link and inside its text.
 
 A bare URL is Lotuspod's own too: `http://` or `https://` (any case), not
 after a letter, digit or `/`, with at least one character after `//`, up to
@@ -47,7 +47,19 @@ partner in the URL, so `(see https://example.com/a).` links the URL alone,
 and inside a bold opened before it, it ends at its first `**`, so bold
 closes around it; any other `*` stays in the URL. Bare URLs are matched after
 links, so none inside a code span, a link (its target or its text, a refused
-link's included) or an image reference is linked, and before bold.
+link's included) or an image reference is linked, and before bold and
+italic.
+
+Italic is Lotuspod's own too, read as a comment reads it
+(lotuspod.features.comments): `*TEXT*` is an `em` element when its first `*`
+is before a character that is not a space or `*` and its last is after one,
+and not before another `*`. A `*` before `.` or `/` never opens one, so file
+patterns such as `*.py` and `src/*/a` stay as typed, and `_` is always text.
+Bold and italic are matched together, after bare URLs, each inside the other
+too, and neither reaches into a code span or the target of a drawn link, nor
+closes in another element than it opened in. Bold holds a `*` only in a
+whole italic inside it, so `**/*.py and **/*.ts` stays as typed; italic also
+holds a `*` that can neither open nor close it, as in `*5 * 3 = 15*`.
 """
 
 from __future__ import annotations
@@ -101,9 +113,29 @@ _BARE_URL = re.compile(
     rf"|(!?\[{_SHIELD_TEXT}*\]\()"
     r"|(?<![^\W_])(?<!/)([Hh][Tt][Tt][Pp][Ss]?://(?:(?!&lt;|&gt;)[^\s<>\"`])+)"
 )
-# A bold the bold pass would close: `**`, then no `*` to the end.
-_BOLD = re.compile(r"\*\*([^*]+)\*\*")
-_BOLD_OPEN = re.compile(r"\*\*[^*]*$")
+# In the same text once bare URLs are drawn: a code element, passed over
+# whole, a link's opening or closing tag, passed over alone so emphasis is
+# read in its text, or a `*`, where a bold or an italic may open. Either
+# holds whole code elements and links, any other character but `<` and `*`,
+# and a `*` in a whole italic or bold inside it, up to three deep: so it
+# never closes inside an element it did not open in, and an inner pair is
+# passed over whole. An italic `*` opens before a character that is not a
+# space, `*`, `.` or `/` and closes after one that is not a space or `*`,
+# and not before a `*`. Italic also holds a lone `*` that can do neither,
+# after a space and before a space, `.`, `/` or the end; bold holds no
+# other `*`.
+_MARKUP = re.compile(rf"{_CODE}|</?a\b[^>]*>|\*")
+_LINKED = rf"<a [^>]*>(?:{_CODE}|[^<])*</a>"
+_UNIT = rf"(?:{_CODE}|{_LINKED}|[^<*])"
+_OPEN = r"\*(?![\s*./])"
+_CLOSE = r"(?<![\s*])\*(?!\*)"
+_ITALIC_UNIT = rf"(?:{_UNIT}|(?<=\s)\*(?=[\s./]|$))"
+_INNER_BOLD = rf"\*\*{_UNIT}+?\*\*"
+_INNER_ITALIC = rf"{_OPEN}{_ITALIC_UNIT}+?{_CLOSE}"
+_MIDDLE_BOLD = rf"\*\*(?:{_UNIT}|{_INNER_ITALIC})+?\*\*"
+_MIDDLE_ITALIC = rf"{_OPEN}(?:{_ITALIC_UNIT}|{_INNER_BOLD})+?{_CLOSE}"
+_BOLD = re.compile(rf"\*\*((?:{_UNIT}|{_MIDDLE_ITALIC})+?)\*\*")
+_ITALIC = re.compile(rf"{_OPEN}((?:{_ITALIC_UNIT}|{_MIDDLE_BOLD})+?){_CLOSE}")
 # What a bare URL never ends with, as against what it may hold in pairs.
 _URL_TRAIL = ".,;:"
 _URL_PAIRS = {")": "(", "]": "["}
@@ -245,9 +277,11 @@ def _bare_urls(text: str) -> str:
 
 def _bare_url(m: re.Match) -> str:
     url = html.unescape(m.group(2))
-    # Inside a bold, the URL ends at its first `**`, which closes the bold.
-    in_bold = _BOLD_OPEN.search(_BOLD.sub("", m.string[:m.start()])) is not None
-    end = url.find("**") if in_bold and "**" in url else len(url)
+    # Inside a bold, the URL ends at its first `**`, which closes the bold:
+    # one is open when the emphasis pass, given the text before the URL and
+    # a character and `**` in its place, closes a bold at that `**`.
+    in_bold = "**" in url and _emphasis(m.string[:m.start()] + "x**").endswith("</strong>")
+    end = url.find("**") if in_bold else len(url)
     while end:
         last = url[end - 1]
         opening = _URL_PAIRS.get(last)
@@ -266,12 +300,36 @@ def _bare_url(m: re.Match) -> str:
     return f'<a href="{href}">{text}</a>{html.escape(tail, quote=False)}'
 
 
+def _emphasis(text: str) -> str:
+    """`text` with its bold and italic drawn, each inside the other too.
+
+    An opener with no closer stops at the first stray `*` after it, so
+    unclosed stars convert in linear time."""
+    parts = []
+    at = pos = 0
+    while m := _MARKUP.search(text, pos):
+        pos = m.end()
+        if m.group() != "*":  # a code element or a link tag, kept as is
+            continue
+        start = m.start()
+        found, tag = _BOLD.match(text, start), "strong"
+        # No italic opens on the second `*` of a `**` left as text, so a
+        # bold refused for a stray `*`, as in `**src/*.py**`, stays whole.
+        if not found and not (start > at and text[start - 1] == "*"):
+            found, tag = _ITALIC.match(text, start), "em"
+        if found:
+            parts += [text[at:start], f"<{tag}>{_emphasis(found.group(1))}</{tag}>"]
+            at = pos = found.end()
+    parts.append(text[at:])
+    return "".join(parts)
+
+
 def _inline(text: str) -> str:
     text = html.escape(text, quote=False)
     text = re.sub(r"`([^`]+)`", r"<code>\1</code>", text)
     text = _LINK.sub(_link, text)
     text = _bare_urls(text)
-    return _BOLD.sub(r"<strong>\1</strong>", text)
+    return _emphasis(text)
 
 
 def _render_list(block: list[str]) -> str:
