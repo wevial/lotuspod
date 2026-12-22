@@ -45,7 +45,8 @@ partner in the URL, so `(see https://example.com/a).` links the URL alone,
 and inside a bold opened before it, it ends at its first `**`, so bold
 closes around it; any other `*` stays in the URL. Bare URLs are matched after
 links, so none inside a code span, a link (its target or its text, a refused
-link's included) or an image reference is linked, and before bold.
+link's included) or an image reference is linked, and before bold and
+italic.
 
 Italic is Lotuspod's own too, read as a comment reads it
 (lotuspod.features.comments): `*TEXT*` is an `em` element when its first `*`

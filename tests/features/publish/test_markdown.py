@@ -651,8 +651,17 @@ class ItalicTests(unittest.TestCase):
             with self.subTest(source=source):
                 self.assertEqual(to_body(source + "\n"), f"<p>{source}</p>\n")
 
+    def test_bold_holding_an_italic_closes_around_a_bare_url(self):
+        (p,) = self.body("**a *b* https://example.com/c**d\n").elements
+        strong, after = p.children
+        self.assertEqual((strong.tag, after), ("strong", "d"))
+        em, link = strong.elements
+        self.assertEqual((em.tag, em.text()), ("em", "b"))
+        self.assertEqual((link.attrs, link.text()),
+                         ({"href": "https://example.com/c"}, "https://example.com/c"))
+
     def test_many_unclosed_stars_convert_quickly(self):
-        for source in ("*a " * 5000, "**a* " * 5000, "*a `b` [c](d.md) " * 2000):
+        for source in ("*a " * 20000, "**x " + "*a `b` [c](d.md) " * 5000):
             with self.subTest(source=source[:20]):
                 started = time.monotonic()
                 self.assertEqual(parse(to_body(source)).find_all("em"), [])
