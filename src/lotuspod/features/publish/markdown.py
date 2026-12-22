@@ -18,7 +18,9 @@ The image line is held by parsed-tree tests instead, and by one parity check
 that the reference matches a fixture once its image lines are emptied and
 its figures taken out. `images()` names the image lines from the same walk
 `to_body()` draws them in, so publish reads and rewrites exactly the lines
-the page shows as images.
+the page shows as images. `diagrams()` names the diagram fences from that
+walk too, each with the source line of each of its lines; it draws no live
+block, so it reads a source whose `html live file=` fences are not inlined.
 
 A `mermaid id=NAME` fence is a diagram block whose `data-spot` names it, the
 id a comment's spot on it keeps (lotuspod.features.blocks.targets). NAME is
@@ -119,6 +121,22 @@ class Image:
     tail: int
 
 
+@dataclass(frozen=True)
+class Diagram:
+    """A `mermaid` fence's source lines, and each one's index among the
+    source's lines."""
+
+    lines: tuple[str, ...]
+    numbers: tuple[int, ...]
+
+
+def diagrams(text: str) -> list[Diagram]:
+    """The diagram fences of markdown `text`, in order."""
+    found: list[Diagram] = []
+    _walk(text, lambda image: "", found.append, lambda *fence: "")
+    return found
+
+
 def images(text: str) -> list[Image]:
     """The image lines of markdown `text`, in order."""
     found: list[Image] = []
@@ -164,7 +182,9 @@ def with_sources(text: str, sources: Mapping[Image, str]) -> str:
     return "".join(parts)
 
 
-def _walk(text: str, figure: Callable[[Image], str]) -> list[str]:
+def _walk(text: str, figure: Callable[[Image], str],
+          diagram: Callable[[Diagram], object] = lambda found: None,
+          live: Callable[[str, str, int, int], str] = widgets.fence) -> list[str]:
     lines = text.split("\n")
     fenced = False
     for i, line in enumerate(lines):
@@ -175,7 +195,7 @@ def _walk(text: str, figure: Callable[[Image], str]) -> list[str]:
             # JavaScript template literal in an inlined live document.
             lines = lines[:i]
             break
-    return _convert(lines, list(range(len(lines))), figure, [0], set())
+    return _convert(lines, list(range(len(lines))), figure, [0], set(), diagram, live)
 
 
 def _link(m: re.Match) -> str:
@@ -297,11 +317,14 @@ def _spot_id(ident: str, line: int, taken: set[str]) -> str:
 
 
 def _convert(lines: list[str], numbers: list[int], figure: Callable[[Image], str],
-             live_count: list[int], spot_ids: set[str]) -> list[str]:
+             live_count: list[int], spot_ids: set[str],
+             diagram: Callable[[Diagram], object],
+             live: Callable[[str, str, int, int], str]) -> list[str]:
     """Body HTML blocks for markdown `lines`, whose indices in the source are
     `numbers`; a blockquote's inner lines go through the same conversion, so
     code blocks, lists, tables and images work inside. `figure` draws an
-    image line; spot_ids holds the diagram ids fences named so far."""
+    image line; spot_ids holds the diagram ids fences named so far; `diagram`
+    is told each diagram fence, and `live` draws a live block."""
     out: list[str] = []
     i = 0
     while i < len(lines):
@@ -315,7 +338,7 @@ def _convert(lines: list[str], numbers: list[int], figure: Callable[[Image], str
                 inner.append(re.sub(r"^ {0,3}> ?", "", lines[i]))
                 inner_numbers.append(numbers[i])
                 i += 1
-            blocks = _convert(inner, inner_numbers, figure, live_count, spot_ids)
+            blocks = _convert(inner, inner_numbers, figure, live_count, spot_ids, diagram, live)
             out.append("<blockquote>" + "\n".join(blocks) + "</blockquote>")
             continue
         image = _IMAGE.fullmatch(line)
@@ -329,6 +352,7 @@ def _convert(lines: list[str], numbers: list[int], figure: Callable[[Image], str
             lang = line[3:].strip()
             code = []
             i += 1
+            start = i
             while i < len(lines) and not lines[i].startswith("```"):
                 code.append(lines[i])
                 i += 1
@@ -336,7 +360,7 @@ def _convert(lines: list[str], numbers: list[int], figure: Callable[[Image], str
             words = lang.split()
             if words[:2] == ["html", "live"]:
                 live_count[0] += 1
-                out.append(widgets.fence(lang, "\n".join(code) + "\n", fence_line, live_count[0]))
+                out.append(live(lang, "\n".join(code) + "\n", fence_line, live_count[0]))
                 continue
             if words and words[0] == "calltree":
                 out.append(render(code, words[1:]))
@@ -344,8 +368,10 @@ def _convert(lines: list[str], numbers: list[int], figure: Callable[[Image], str
             text = html.escape("\n".join(code), quote=False)
             if words[:1] == ["mermaid"] and len(words) == 2 and words[1].startswith("id="):
                 ident = _spot_id(words[1][3:], fence_line, spot_ids)
+                diagram(Diagram(tuple(code), tuple(numbers[start:start + len(code)])))
                 out.append(f'<pre class="mermaid" data-spot="{ident}">{text}</pre>')
             elif lang == "mermaid":
+                diagram(Diagram(tuple(code), tuple(numbers[start:start + len(code)])))
                 out.append(f'<pre class="mermaid">{text}</pre>')
             else:
                 out.append(f"<pre><code>{text}</code></pre>")

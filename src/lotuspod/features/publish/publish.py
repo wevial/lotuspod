@@ -28,7 +28,7 @@ from lotuspod.features import blocks
 from lotuspod.features import decisions
 from lotuspod.features import index
 from lotuspod.features import serve
-from lotuspod.features.publish import markdown, media
+from lotuspod.features.publish import diagram_labels, markdown, media
 from lotuspod.features.publish.manifest import cmd_manifest
 from lotuspod.features.publish.publish_sources import (NO_REFS, REFS_MEMBER, decoded,
                                                        media_cap, prepare_publish,
@@ -350,7 +350,8 @@ def cmd_publish(args: argparse.Namespace) -> int:
                 given_refs = blocks.check_refs(archived_refs)
         else:
             data = read_source(args, label)
-        fmt, raw, found = prepare_publish(args, fmt, name, decoded(data, label), label,
+        source, given_fmt = decoded(data, label), fmt
+        fmt, raw, found = prepare_publish(args, fmt, name, source, label,
                                           partial(stored_image, store_dir=store_dir, sent=sent))
     except ConfigError as exc:
         print(f"error: {exc}", file=sys.stderr)
@@ -371,6 +372,9 @@ def cmd_publish(args: argparse.Namespace) -> int:
             f"{label} has no title: give it a first '# ' line or h1, or pass --title"
         )
     widgets.render(body, name)  # validate before creating or writing the site
+    # Read before live file fences are inlined, so its lines are the source's.
+    warnings = (diagram_labels.warnings(name, normalized(source))
+                if given_fmt == "markdown" else [])
     revision = source_revision(data)
 
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -446,7 +450,7 @@ def cmd_publish(args: argparse.Namespace) -> int:
         index.cmd_index(steps)
         commit_output(out_dir, f"publish {name}")
         published = page.read_text(encoding="utf-8")
-    for line in reopened(out_dir, args, name, previous, published):
+    for line in [*warnings, *reopened(out_dir, args, name, previous, published)]:
         print(line, file=sys.stderr)
     print(f"published {name} at revision {revision}")
     return 0

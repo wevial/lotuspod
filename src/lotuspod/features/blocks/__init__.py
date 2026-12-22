@@ -9,6 +9,7 @@ from lotuspod.features import public_edge
 __getattr__ = public_edge(__name__, {
     "render": "calltree",
     "NODE_ID": "node_tables",
+    "is_flowchart": "node_tables",
     "mark_node_tables": "node_tables",
     "check_refs": "refs",
     "mark_refs": "refs",
