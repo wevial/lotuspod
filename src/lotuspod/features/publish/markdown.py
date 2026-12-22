@@ -55,8 +55,9 @@ and not before another `*`. A `*` before `.` or `/` never opens one, so file
 patterns such as `*.py` and `src/*/a` stay as typed, and `_` is always text.
 Bold and italic are matched together, after bare URLs, each inside the other
 too, and neither reaches into a code span or the target of a drawn link, nor
-closes in another element than it opened in. Either holds a `*` only in a
-whole italic or bold inside it, so `**/*.py and **/*.ts` stays as typed.
+closes in another element than it opened in. Bold holds a `*` only in a
+whole italic inside it, so `**/*.py and **/*.ts` stays as typed; italic also
+holds a `*` that can neither open nor close it, as in `*5 * 3 = 15*`.
 """
 
 from __future__ import annotations
@@ -114,24 +115,26 @@ _BARE_URL = re.compile(
 # whole, a link's opening or closing tag, passed over alone so emphasis is
 # read in its text, or a `*`, where a bold or an italic may open. Either
 # holds whole code elements and links, any other character but `<` and `*`,
-# and a `*` only in a whole italic or bold inside it, up to three deep: so it
-# never closes inside an element it did not open in, a stray `*` (as in
-# `**/*.py`) keeps it from opening, and an inner pair is passed over whole.
-# An italic `*` opens before a character that is not a space, `*`, `.` or
-# `/` (so `*.py` and `src/*/a` stay as typed) and closes after one that is
-# not a space or `*`, and not before a `*`.
+# and a `*` in a whole italic or bold inside it, up to three deep: so it
+# never closes inside an element it did not open in, and an inner pair is
+# passed over whole. An italic `*` opens before a character that is not a
+# space, `*`, `.` or `/` (so `*.py` and `src/*/a` stay as typed) and closes
+# after one that is not a space or `*`, and not before a `*`. Italic also
+# holds a lone `*` that can do neither, after a space and before a space,
+# `.`, `/` or the end, as in `*5 * 3*`; bold holds no other `*`, so a stray
+# one (as in `**/*.py`) keeps it from opening.
 _MARKUP = re.compile(rf"{_CODE}|</?a\b[^>]*>|\*")
 _LINKED = rf"<a [^>]*>(?:{_CODE}|[^<])*</a>"
 _UNIT = rf"(?:{_CODE}|{_LINKED}|[^<*])"
 _OPEN = r"\*(?![\s*./])"
 _CLOSE = r"(?<![\s*])\*(?!\*)"
+_ITALIC_UNIT = rf"(?:{_UNIT}|(?<=\s)\*(?=[\s./]|$))"
 _INNER_BOLD = rf"\*\*{_UNIT}+?\*\*"
-_INNER_ITALIC = rf"{_OPEN}{_UNIT}+?{_CLOSE}"
+_INNER_ITALIC = rf"{_OPEN}{_ITALIC_UNIT}+?{_CLOSE}"
 _MIDDLE_BOLD = rf"\*\*(?:{_UNIT}|{_INNER_ITALIC})+?\*\*"
-_MIDDLE_ITALIC = rf"{_OPEN}(?:{_UNIT}|{_INNER_BOLD})+?{_CLOSE}"
+_MIDDLE_ITALIC = rf"{_OPEN}(?:{_ITALIC_UNIT}|{_INNER_BOLD})+?{_CLOSE}"
 _BOLD = re.compile(rf"\*\*((?:{_UNIT}|{_MIDDLE_ITALIC})+?)\*\*")
-_ITALIC = re.compile(rf"{_OPEN}((?:{_UNIT}|{_MIDDLE_BOLD})+?){_CLOSE}")
-_BOLD_HELD = re.compile(rf"(?:{_UNIT}|{_MIDDLE_ITALIC})*")
+_ITALIC = re.compile(rf"{_OPEN}((?:{_ITALIC_UNIT}|{_MIDDLE_BOLD})+?){_CLOSE}")
 # What a bare URL never ends with, as against what it may hold in pairs.
 _URL_TRAIL = ".,;:"
 _URL_PAIRS = {")": "(", "]": "["}
@@ -256,12 +259,10 @@ def _bare_urls(text: str) -> str:
 def _bare_url(m: re.Match) -> str:
     url = html.unescape(m.group(2))
     # Inside a bold, the URL ends at its first `**`, which closes the bold:
-    # one is open when the text before the URL, outside code, holds an odd
-    # count of `**` and what follows the last is what a bold may hold.
-    before = re.sub(_CODE, "", m.string[:m.start()])
-    in_bold = before.count("**") % 2 == 1 and _BOLD_HELD.fullmatch(
-        before, before.rfind("**") + 2) is not None
-    end = url.find("**") if in_bold and "**" in url else len(url)
+    # one is open when the emphasis pass, given the text before the URL and
+    # a character and `**` in its place, closes a bold at that `**`.
+    in_bold = "**" in url and _emphasis(m.string[:m.start()] + "x**").endswith("</strong>")
+    end = url.find("**") if in_bold else len(url)
     while end:
         last = url[end - 1]
         opening = _URL_PAIRS.get(last)

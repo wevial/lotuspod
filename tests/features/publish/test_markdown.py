@@ -634,6 +634,30 @@ class ItalicTests(unittest.TestCase):
                          ({"href": "https://example.com/a**b"}, "https://example.com/a**b"))
         self.assertEqual(p.text(), "**/*.ts https://example.com/a**b")
 
+    def test_a_bold_after_a_stray_double_star_closes_around_its_bare_url(self):
+        for source in ("Match **/*.py files. **See https://example.com/docs** for more.",
+                       "Pass **kwargs or *args. **Read https://example.com/docs** first.",
+                       "- **/*.py: **https://example.com/docs**"):
+            with self.subTest(source=source):
+                root = self.body(source + "\n")
+                (strong,) = root.find_all("strong")
+                (link,) = strong.find_all("a")
+                self.assertEqual((link.attrs, link.text()),
+                                 ({"href": "https://example.com/docs"}, "https://example.com/docs"))
+                self.assertNotIn("docs*", root.text())
+
+    def test_italic_holds_a_star_that_can_neither_open_nor_close_it(self):
+        for source, text in (("*Note: 5 * 3 = 15, not 16.*", "Note: 5 * 3 = 15, not 16."),
+                             ("*Run it on *.py files only.*", "Run it on *.py files only."),
+                             ("*Required fields are marked with a * here.*",
+                              "Required fields are marked with a * here.")):
+            with self.subTest(source=source):
+                (p,) = self.body(source + "\n").elements
+                (em,) = p.children
+                self.assertEqual((em.tag, em.text(), em.elements), ("em", text, []))
+        (p,) = self.body("**5 * 3**\n").elements
+        self.assertEqual((p.elements, p.text()), ([], "**5 * 3**"))
+
     def test_italic_around_a_link_and_inside_its_text(self):
         (p,) = self.body("*[a link](a.md)* and [an *italic* word](b.md)\n").elements
         em, link = p.elements
@@ -692,7 +716,8 @@ class ItalicTests(unittest.TestCase):
 
     def test_many_unclosed_stars_convert_quickly(self):
         for source in ("*a " * 20000, "**x " + "*a `b` [c](d.md) " * 5000,
-                       "*x " + "**a " * 20000, "**x *y " + "**a *b " * 5000):
+                       "*x " + "**a " * 20000, "**x *y " + "**a *b " * 5000,
+                       "*a * " * 20000, "*x " + "* " * 30000):
             with self.subTest(source=source[:20]):
                 started = time.monotonic()
                 self.assertEqual(parse(to_body(source)).find_all("em"), [])
