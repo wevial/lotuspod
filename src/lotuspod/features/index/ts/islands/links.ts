@@ -103,7 +103,7 @@ export function openBeside(name: string): void {
     return;
   }
   if (!isOpen(name)) add(name, "");
-  split(name);
+  split(left, name);
 }
 
 // A plain click (main button, no modifier key) on a link with no target and

@@ -141,7 +141,7 @@ function start(main: HTMLElement): void {
       if (pods.has(name) && !isOpen(name)) add(name, name === named.on && named.at ? `#${named.at}` : "");
     }
     if (named.on !== null && isOpen(named.on)) {
-      const [left, right, more] = named.split ?? [];
+      const [left, right, more] = named.split;
       if (left !== undefined && right !== undefined && more === undefined && left !== right &&
           isOpen(left) && isOpen(right) && (named.on === left || named.on === right)) {
         splitted(left, right, named.on === left ? "left" : "right");

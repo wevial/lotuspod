@@ -46,13 +46,13 @@ function decode(part: string): string {
 // What the address the index loaded at names: its tabs in order, the
 // active one, the fragment that one opens at and the pods side by side;
 // null without the tabs' fragment.
-export function loadedAt(): { names: string[]; on: string | null; at: string; split: string[] | null } | null {
+export function loadedAt(): { names: string[]; on: string | null; at: string; split: string[] } | null {
   const named = FRAGMENT.exec(location.hash);
   if (!named) return null;
   return {
     names: named[1]!.split(",").map(decode),
     on: named[2] === undefined ? null : decode(named[2]),
     at: named[3] === undefined ? "" : decode(named[3]),
-    split: named[4] === undefined ? null : named[4].split(",").map(decode),
+    split: named[4] === undefined ? [] : named[4].split(",").map(decode),
   };
 }

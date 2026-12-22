@@ -80,7 +80,6 @@ interface BarProps {
   tabs: readonly Tab[];
   active: string | null;
   shown: readonly string[];
-  split: boolean;
   seen: Parameters<typeof dotOf>[0];
   said: string;
   actions: StripActions;
@@ -90,20 +89,20 @@ interface BarProps {
 // The "Lotuspod" button, the strip of tabs with its "+", "Split view" while
 // a pod shows, "Find a pod" and the polite live region a key move speaks
 // in.
-function Bar({ tabs, active, shown, split, seen, said, actions, strip }: BarProps) {
+function Bar({ tabs, active, shown, seen, said, actions, strip }: BarProps) {
   return (
     <>
       <button type="button" class="pod-tabs-home" aria-current={active === null ? "page" : undefined}
         onClick={actions.home}>Lotuspod</button>
       <div ref={strip} class="pod-tabs" role="group" aria-label="Open pods">
         {tabs.map((tab) => (
-          <PodTab key={tab.name} tab={tab} on={tab.name === active} beside={tab.name !== active && shown.includes(tab.name)}
+          <PodTab key={tab.name} tab={tab} on={tab.name === active} beside={shown.includes(tab.name)}
             dot={dotOf(seen, tab.name, shown)} actions={actions} />
         ))}
         <button type="button" class="pod-tabs-new" aria-label="Open a pod in a new tab" onClick={actions.find}>+</button>
       </div>
       {active !== null && (
-        <button type="button" class="pod-tabs-split" aria-label="Split view" aria-pressed={split ? "true" : "false"}
+        <button type="button" class="pod-tabs-split" aria-label="Split view" aria-pressed={shown.length > 1 ? "true" : "false"}
           onClick={actions.split}><SplitIcon /></button>
       )}
       <button type="button" class="pod-tabs-find" aria-keyshortcuts={MAC ? "Meta+K" : "Control+K"} onClick={actions.find}>
@@ -121,8 +120,7 @@ function Bar({ tabs, active, shown, split, seen, said, actions, strip }: BarProp
 export function mountStrip(bar: HTMLElement, actions: StripActions): HTMLDivElement {
   const strip: { current: HTMLDivElement | null } = { current: null };
   effect(() => {
-    render(<Bar tabs={state.tabs.value} active={state.active.value} shown={state.shown.value}
-      split={state.split.value !== null} seen={state.seen.value}
+    render(<Bar tabs={state.tabs.value} active={state.active.value} shown={state.shown.value} seen={state.seen.value}
       said={state.said.value} actions={actions} strip={strip} />, bar);
   });
   return strip.current!;

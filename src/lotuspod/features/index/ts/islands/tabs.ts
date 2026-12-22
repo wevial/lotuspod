@@ -29,13 +29,11 @@ export function activate(name: string): void {
   markSeen(name, frameOf(name));
 }
 
-// The open pod shown beside the active one, in the right half, and
-// activated there.
-export function split(name: string): void {
-  const left = state.active.value;
-  if (left === null || left === name || state.split.value) return;
-  splitted(left, name, "left");
-  activate(name);
+// The open pod right shown beside left, the active one, in the right half,
+// and activated there.
+export function split(left: string, right: string): void {
+  splitted(left, right, "left");
+  activate(right);
 }
 
 // The active pod shown alone, the other keeping its tab.
