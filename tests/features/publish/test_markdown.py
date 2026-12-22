@@ -15,8 +15,8 @@ blockquote, when it is quoted) and each figure is taken out of the body.
 Inline links (`[TEXT](TARGET)`) are Lotuspod's own too, and none of the
 fixtures holds one: they are held by parsed-tree tests, on converted bodies and
 on pages published with the real `lotuspod publish --local`, the repository's
-README and docs among them. So are bare http(s) URLs, which no fixture holds
-either.
+README and docs among them. So are bare http(s) URLs and `*italic*`, which
+no fixture holds either.
 
 Run from the repo root:
 
@@ -561,6 +561,102 @@ class BareUrlTests(unittest.TestCase):
         started = time.monotonic()
         self.assertEqual(to_body(source), f"<p>{source}</p>\n")
         self.assertLess(time.monotonic() - started, 2)
+
+
+
+class ItalicTests(unittest.TestCase):
+    def body(self, text: str) -> _Node:
+        return parse(to_body(text))
+
+    def test_italic_in_a_paragraph_a_list_item_a_blockquote_a_heading_and_a_table_cell(self):
+        source = (
+            "## A *text* heading\n"
+            "\n"
+            "### A *text* subheading\n"
+            "\n"
+            "A *text* paragraph.\n"
+            "\n"
+            "- A *text* item\n"
+            "\n"
+            "> A *text* quote\n"
+            "\n"
+            "| *text* |\n"
+            "|---|\n"
+            "| A *text* cell |\n"
+        )
+        h2, h3, p, ul, quote, table = self.body(source).elements
+        (li,) = ul.elements
+        (quoted,) = quote.elements
+        th, td = table.find_all("th") + table.find_all("td")
+        for node in (h2, h3, p, li, quoted, th, td):
+            with self.subTest(tag=node.tag):
+                self.assertEqual([(e.tag, e.text()) for e in node.elements], [("em", "text")])
+                self.assertNotIn("*", node.text())
+
+    def test_bold_and_italic_each_inside_the_other(self):
+        bold, outer_bold, outer_italic = self.body(
+            "**bold**\n\n**a *b* c**\n\n*a **b** c*\n").elements
+        self.assertEqual([(e.tag, e.text()) for e in bold.elements], [("strong", "bold")])
+        for p, outer, inner in ((outer_bold, "strong", "em"), (outer_italic, "em", "strong")):
+            with self.subTest(outer=outer):
+                (node,) = p.elements
+                self.assertEqual((node.tag, node.text()), (outer, "a b c"))
+                self.assertEqual([(e.tag, e.text()) for e in node.elements], [(inner, "b")])
+                self.assertNotIn("*", p.text())
+
+    def test_italic_around_a_link_and_inside_its_text(self):
+        (p,) = self.body("*[a link](a.md)* and [an *italic* word](b.md)\n").elements
+        em, link = p.elements
+        self.assertEqual(em.tag, "em")
+        (inner,) = em.elements
+        self.assertEqual((inner.tag, inner.attrs, inner.text()), ("a", {"href": "a.md"}, "a link"))
+        self.assertEqual((link.tag, link.attrs, link.text()),
+                         ("a", {"href": "b.md"}, "an italic word"))
+        self.assertEqual([(e.tag, e.text()) for e in link.elements], [("em", "italic")])
+
+    def test_stars_in_code_urls_link_targets_and_file_patterns_stay_literal(self):
+        source = (
+            "A span `*not italic*` here.\n"
+            "\n"
+            "```\n"
+            "*not italic*\n"
+            "```\n"
+            "\n"
+            "See https://example.com/a*b*c now.\n"
+            "\n"
+            "See [the target](a*b*.md) now.\n"
+            "\n"
+            "Logs are *.jsonl files.\n"
+            "\n"
+            "Match *.test.ts and x-* here.\n"
+            "\n"
+            "Under src/*/a/*.py only.\n"
+        )
+        root = self.body(source)
+        self.assertEqual(root.find_all("em"), [])
+        span, fence, url, target, *patterns = root.elements
+        self.assertEqual([c.text() for c in span.find_all("code")], ["*not italic*"])
+        self.assertEqual(fence.text(), "*not italic*")
+        (link,) = url.elements
+        self.assertEqual((link.attrs, link.text()),
+                         ({"href": "https://example.com/a*b*c"}, "https://example.com/a*b*c"))
+        (link,) = target.elements
+        self.assertEqual((link.attrs, link.text()), ({"href": "a*b*.md"}, "the target"))
+        self.assertEqual([p.text() for p in patterns],
+                         ["Logs are *.jsonl files.", "Match *.test.ts and x-* here.",
+                          "Under src/*/a/*.py only."])
+
+    def test_underscores_spaced_stars_and_a_lone_star_stay_as_typed(self):
+        for source in ("snake_case_name", "_text_", "2 * 3 * 4", "*", "A lone * here."):
+            with self.subTest(source=source):
+                self.assertEqual(to_body(source + "\n"), f"<p>{source}</p>\n")
+
+    def test_many_unclosed_stars_convert_quickly(self):
+        for source in ("*a " * 5000, "**a* " * 5000, "*a `b` [c](d.md) " * 2000):
+            with self.subTest(source=source[:20]):
+                started = time.monotonic()
+                self.assertEqual(parse(to_body(source)).find_all("em"), [])
+                self.assertLess(time.monotonic() - started, 2)
 
 
 class PublishedLinkTests(TempDirTestCase):
